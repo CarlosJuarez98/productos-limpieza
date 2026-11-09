@@ -5,6 +5,7 @@ import com.productoslimpieza.domain.TipoMovimientoCaja;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +15,9 @@ public interface MovimientoCajaRepository extends JpaRepository<MovimientoCaja, 
 
   List<MovimientoCaja> findByTipoAndFechaBetweenOrderByFechaDescIdDesc(
       TipoMovimientoCaja tipo, LocalDate desde, LocalDate hasta);
+
+  List<MovimientoCaja> findByTipoInAndFechaBetweenOrderByFechaDescIdDesc(
+      List<TipoMovimientoCaja> tipos, LocalDate desde, LocalDate hasta);
 
   List<MovimientoCaja> findAllByOrderByFechaDescIdDesc();
 
@@ -30,4 +34,11 @@ public interface MovimientoCajaRepository extends JpaRepository<MovimientoCaja, 
       @Param("tipo") TipoMovimientoCaja tipo,
       @Param("desde") LocalDate desde,
       @Param("hasta") LocalDate hasta);
+
+  @Query("""
+      select max(m.fecha) from MovimientoCaja m
+      where m.fecha between :desde and :hasta
+      """)
+  Optional<LocalDate> findMaxFechaBetween(
+      @Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 }
