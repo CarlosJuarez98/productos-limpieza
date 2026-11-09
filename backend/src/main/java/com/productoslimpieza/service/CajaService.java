@@ -872,7 +872,9 @@ public class CajaService {
     LocalDate hasta = c.getFecha();
     LocalDate desde = inicioPeriodoParaCorte(hasta);
     BigDecimal fondo = c.getFondoPeriodo() != null ? nz(c.getFondoPeriodo()) : FONDO_DEFAULT;
-    Totales t = calcularTotales(desde, hasta, fondo, BigDecimal.ZERO);
+    // Misma exención que al marcar corte: apartados que liquidan el corte anterior
+    // no deben volver a restar del cajón (si no, total_caja queda negativo).
+    Totales t = calcularTotales(desde, hasta, fondo, exentoApartadosDesdeCorteAnterior(hasta));
     aplicarSnapshotTotales(c, t);
     corteRepo.save(c);
   }
