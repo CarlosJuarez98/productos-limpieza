@@ -78,6 +78,9 @@ public class CajaService {
     CajaConfig cfg = getOrCreateConfig();
     asegurarCorteInicialSiNoHay(cfg);
     asegurarIngresosPorRetirosBanco();
+    // Si el corte anterior dejó ingresos/retiros en el abierto, los regresa al corte
+    // y deja el periodo que inicia hoy en 0 (sin cerrar de nuevo).
+    repararIngresosDejadosEnPeriodoAbierto(cfg);
     LocalDate desde = cfg.getFechaInicio() != null ? cfg.getFechaInicio() : LocalDate.of(2000, 1, 1);
     LocalDate hasta = finPeriodoAbierto(cfg);
     // Tras un corte el fondo ya es el efectivo que quedó en cajón; los ingresos a
@@ -292,14 +295,13 @@ public class CajaService {
           .setScale(2, RoundingMode.HALF_UP);
     }
 
-    // Preferir snapshot guardado si existe (corte marcado en la app)
+    // Caja/negocio: snapshot del cierre. Ingresos/retiros: siempre el periodo real
+    // (misma base que las listas); evita mostrar $0 si el snapshot quedó corto.
     BigDecimal totalCaja = guardado.getTotalCaja() != null ? guardado.getTotalCaja() : t.totalCaja;
     BigDecimal totalNegocio =
         guardado.getTotalNegocio() != null ? guardado.getTotalNegocio() : t.totalNegocio;
-    BigDecimal totalIngresos =
-        guardado.getTotalIngresos() != null ? guardado.getTotalIngresos() : t.ingresos;
-    BigDecimal totalRetiros =
-        guardado.getTotalRetiros() != null ? guardado.getTotalRetiros() : t.retiros;
+    BigDecimal totalIngresos = t.ingresos;
+    BigDecimal totalRetiros = t.retiros;
     if (calculadora != null && guardado.getTotalCaja() != null) {
       diferencia = calculadora.subtract(guardado.getTotalCaja()).setScale(2, RoundingMode.HALF_UP);
     } else if (calculadora != null) {
@@ -361,34 +363,56 @@ public class CajaService {
   /**
    * Registra un corte. Guarda snapshot del periodo cerrado (incl. ingresos/retiros)
    * y abre el nuevo con el fondo indicado; el periodo abierto arranca ingresos/retiros en 0.
+   *
+   * <p>El cierre cubre todo el periodo abierto del resumen (al menos hasta hoy). Si la fecha
+   * pedida se quedó atrás, se extiende el corte para no dejar ingresos colgados en el siguiente.
    */
   @Transactional
   public CajaConfig marcarCorte(MarcarCorteRequest req) {
-    LocalDate corte = req.fechaCorte();
-    if (corte == null) {
+    LocalDate cortePedido = req.fechaCorte();
+    if (cortePedido == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica la fecha del corte");
     }
-    if (corte.isAfter(LocalDate.now(ZONA))) {
+    LocalDate hoy = LocalDate.now(ZONA);
+    if (cortePedido.isAfter(hoy)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se puede marcar un corte futuro");
     }
 
     CajaConfig cfg = getOrCreateConfig();
     asegurarIngresosPorRetirosBanco();
-    LocalDate desde = inicioPeriodoParaCorte(corte);
-    LocalDate hasta = corte;
-    BigDecimal fondoCierre = req.fondoPeriodo() != null ? nz(req.fondoPeriodo()) : nz(cfg.getFondoInicial());
-    Totales t = calcularTotales(desde, hasta, fondoCierre, exentoApartadosDesdeCorteAnterior(corte));
 
-    CorteCaja c = corteRepo.findByFecha(corte).orElseGet(CorteCaja::new);
-    c.setFecha(corte);
+    LocalDate desde =
+        cfg.getFechaInicio() != null ? cfg.getFechaInicio() : inicioPeriodoParaCorte(cortePedido);
+    if (desde.isAfter(cortePedido)) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "La fecha de corte debe ser desde el inicio del periodo (" + desde + ")");
+    }
+
+    // Mismo tope que el resumen: no dejar movs del abierto fuera del snapshot.
+    LocalDate abiertoHasta = finPeriodoAbierto(cfg);
+    if (abiertoHasta.isAfter(hoy)) {
+      abiertoHasta = hoy;
+    }
+    LocalDate hasta = cortePedido.isBefore(abiertoHasta) ? abiertoHasta : cortePedido;
+    LocalDate ultimaMov = movimientoRepo.findMaxFechaBetween(desde, hoy).orElse(null);
+    if (ultimaMov != null && hasta.isBefore(ultimaMov)) {
+      hasta = ultimaMov;
+    }
+
+    BigDecimal fondoCierre =
+        req.fondoPeriodo() != null ? nz(req.fondoPeriodo()) : nz(cfg.getFondoInicial());
+    Totales t = calcularTotales(desde, hasta, fondoCierre, exentoApartadosDesdeCorteAnterior(hasta));
+
+    CorteCaja c = corteRepo.findByFecha(hasta).orElseGet(CorteCaja::new);
+    c.setFecha(hasta);
     c.setFondoPeriodo(fondoCierre);
     aplicarSnapshotTotales(c, t);
     if (req.totalCalculadora() != null) {
       c.setTotalCalculadora(req.totalCalculadora().setScale(2, RoundingMode.HALF_UP));
     }
 
-    LocalDate inicio = corte.plusDays(1);
-    LocalDate hoy = LocalDate.now(ZONA);
+    LocalDate inicio = hasta.plusDays(1);
     LocalDate fin = hoy.isBefore(inicio) ? inicio : hoy;
     BigDecimal fondo = req.fondoInicial() != null ? req.fondoInicial() : FONDO_DEFAULT;
 
@@ -840,12 +864,79 @@ public class CajaService {
   private void resnapshotCorteQueContiene(LocalDate fecha) {
     CorteCaja c = encontrarCorteQueContiene(fecha);
     if (c == null || c.getFecha() == null) return;
+    resnapshotCorte(c);
+  }
+
+  private void resnapshotCorte(CorteCaja c) {
+    if (c == null || c.getFecha() == null) return;
     LocalDate hasta = c.getFecha();
     LocalDate desde = inicioPeriodoParaCorte(hasta);
     BigDecimal fondo = c.getFondoPeriodo() != null ? nz(c.getFondoPeriodo()) : FONDO_DEFAULT;
     Totales t = calcularTotales(desde, hasta, fondo, BigDecimal.ZERO);
     aplicarSnapshotTotales(c, t);
     corteRepo.save(c);
+  }
+
+  /**
+   * Tras un corte con fecha de cierre temprana, ingresos/retiros del periodo abierto
+   * (p. ej. periodo que inicia hoy) quedan fuera del snapshot. Los reasigna al día del
+   * último corte, resnapshot, y el abierto vuelve a ingresos/retiros en 0.
+   * Solo corre una vez: cuando el snapshot del último corte quedó en 0 ingresos y el
+   * live de ese rango también (todo quedó datado en el abierto).
+   */
+  private void repararIngresosDejadosEnPeriodoAbierto(CajaConfig cfg) {
+    if (cfg == null || cfg.getFechaInicio() == null) return;
+    LocalDate ultimo = corteRepo.findMaxFecha(TenantContext.require()).orElse(null);
+    if (ultimo == null) return;
+    if (!cfg.getFechaInicio().equals(ultimo.plusDays(1))) return;
+
+    CorteCaja corte = corteRepo.findByFecha(ultimo).orElse(null);
+    if (corte == null) return;
+
+    LocalDate desdeCerrado = inicioPeriodoParaCorte(ultimo);
+    LocalDate hoy = LocalDate.now(ZONA);
+    LocalDate desdeAbierto = cfg.getFechaInicio();
+    if (desdeAbierto.isAfter(hoy)) return;
+
+    BigDecimal ingresosCerradosLive =
+        nz(movimientoRepo.sumByTipoAndFecha(TipoMovimientoCaja.INGRESO, desdeCerrado, ultimo));
+    BigDecimal snapIng = corte.getTotalIngresos();
+    // Snapshot corto respecto al live del rango cerrado → solo resnapshot.
+    if (snapIng != null && snapIng.compareTo(ingresosCerradosLive) < 0) {
+      resnapshotCorte(corte);
+      snapIng = corte.getTotalIngresos();
+    }
+
+    BigDecimal ingresosAbiertos =
+        nz(movimientoRepo.sumByTipoAndFecha(TipoMovimientoCaja.INGRESO, desdeAbierto, hoy));
+    if (ingresosAbiertos.compareTo(BigDecimal.ZERO) <= 0) {
+      if (snapIng == null) {
+        resnapshotCorte(corte);
+      }
+      return;
+    }
+
+    // Fuga típica: el cerrado quedó en $0 de ingresos y todos están en el abierto.
+    boolean snapshotSinIngresos = snapIng == null || snapIng.compareTo(BigDecimal.ZERO) == 0;
+    if (!snapshotSinIngresos || ingresosCerradosLive.compareTo(BigDecimal.ZERO) > 0) {
+      return;
+    }
+
+    List<MovimientoCaja> huérfanos =
+        movimientoRepo.findByTipoInAndFechaBetweenOrderByFechaDescIdDesc(
+            List.of(
+                TipoMovimientoCaja.INGRESO,
+                TipoMovimientoCaja.RETIRO,
+                TipoMovimientoCaja.TRANSFERENCIA,
+                TipoMovimientoCaja.RETIRO_TRANSFERENCIA),
+            desdeAbierto,
+            hoy);
+    if (huérfanos.isEmpty()) return;
+    for (MovimientoCaja m : huérfanos) {
+      m.setFecha(ultimo);
+    }
+    movimientoRepo.saveAll(huérfanos);
+    resnapshotCorte(corte);
   }
 
   /**
