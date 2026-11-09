@@ -1,0 +1,133 @@
+<h2 class="page-title">Cuentas para depositar</h2>
+<app-page-alerts [(ok)]="ok" [(error)]="error" />
+
+<section class="panel" id="cuenta-form">
+  <h3>{{ editandoId != null ? 'Editar cuenta' : 'Nueva cuenta' }}</h3>
+  <form class="form-grid" (ngSubmit)="guardar()">
+    <label>
+      Alias
+      <input
+        type="text"
+        appClearable
+        [(ngModel)]="form.alias"
+        name="aliasCta"
+        placeholder="Ej. BBVA mamá"
+        required
+        autocomplete="off"
+      />
+    </label>
+    <label>
+      Banco
+      <input
+        type="text"
+        appClearable
+        [(ngModel)]="form.banco"
+        name="bancoCta"
+        placeholder="Opcional"
+        autocomplete="off"
+      />
+    </label>
+    <label>
+      Tipo
+      <select [(ngModel)]="form.tipo" name="tipoCta">
+        @for (t of tipos; track t.value) {
+          <option [value]="t.value">{{ t.label }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Número
+      <input
+        type="text"
+        inputmode="numeric"
+        appClearable
+        [(ngModel)]="form.numero"
+        name="numeroCta"
+        placeholder="Tarjeta, cuenta o CLABE"
+        required
+        autocomplete="off"
+      />
+    </label>
+    <label>
+      Titular
+      <input
+        type="text"
+        appClearable
+        [(ngModel)]="form.titular"
+        name="titularCta"
+        placeholder="Opcional"
+        autocomplete="off"
+      />
+    </label>
+    <label class="campo-ancho">
+      Nota
+      <input
+        type="text"
+        appClearable
+        [(ngModel)]="form.nota"
+        name="notaCta"
+        placeholder="Ej. Solo transferencias"
+        autocomplete="off"
+      />
+    </label>
+    <label class="check-activo">
+      <input type="checkbox" [(ngModel)]="form.activo" name="activoCta" />
+      Activa
+    </label>
+    <div class="acciones-form">
+      @if (editandoId != null) {
+        <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
+      }
+      <button type="submit" [disabled]="guardando">
+        {{ guardando ? 'Guardando…' : editandoId != null ? 'Guardar cambios' : 'Agregar' }}
+      </button>
+    </div>
+  </form>
+</section>
+
+<section class="panel" style="margin-top: 1rem">
+  <h3>Registradas</h3>
+  @if (cargando) {
+    <p class="muted">Cargando…</p>
+  } @else if (!cuentas.length) {
+    <p class="muted">Aún no hay cuentas. Agrega la primera arriba.</p>
+  } @else {
+    <ul class="cta-lista">
+      @for (c of cuentas; track c.id) {
+        <li [class.inactiva]="!c.activo">
+          <div class="cta-main">
+            <strong>{{ c.alias }}</strong>
+            <span class="cta-meta">
+              {{ labelTipo(c.tipo) }}
+              @if (c.banco) {
+                · {{ c.banco }}
+              }
+            </span>
+            <span class="cta-num">{{ numeroBonito(c.numero) }}</span>
+            @if (c.titular) {
+              <span class="cta-titular">{{ c.titular }}</span>
+            }
+            @if (c.nota) {
+              <span class="muted mini">{{ c.nota }}</span>
+            }
+          </div>
+          <div class="cta-acciones">
+            <button type="button" class="secondary" (click)="copiar(c)" [disabled]="enviando">
+              Copiar
+            </button>
+            <button
+              type="button"
+              class="btn-whatsapp"
+              (click)="enviarWhatsApp(c)"
+              [disabled]="enviando"
+            >
+              WhatsApp
+            </button>
+            <button type="button" class="secondary" (click)="editar(c)">Editar</button>
+            <button type="button" class="danger" (click)="eliminar(c)">Eliminar</button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

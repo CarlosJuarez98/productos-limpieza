@@ -8,14 +8,83 @@
   color: var(--accent, #0a2f5c);
 }
 
-/* Título, fecha, ticket y ventas del día: fijos al bajar las líneas. */
+.chip-domicilio,
+.chip-cabeza {
+  display: inline-block;
+  flex: 0 0 auto;
+  margin-left: 0.35rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.chip-domicilio {
+  color: #0b4a6e;
+  background: #d9eef8;
+  border: 1px solid color-mix(in srgb, #0b4a6e 22%, #d9eef8);
+}
+
+.chip-cabeza {
+  color: #5c3d0a;
+  background: #f5e6c8;
+  border: 1px solid color-mix(in srgb, #5c3d0a 22%, #f5e6c8);
+}
+
+.armado-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.35rem 0 0.15rem;
+}
+
+.pista-rango-precio {
+  margin: 0.15rem 0 0.35rem;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.prod-con-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.prod-con-chip .prod-nom-hist {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.prod-con-chip .chip-domicilio,
+.prod-con-chip .chip-cabeza {
+  margin-left: 0;
+}
+
+.item-meta-der .chip-domicilio,
+.item-motivo .chip-domicilio,
+.item-meta-der .chip-cabeza,
+.item-motivo .chip-cabeza {
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+
+/* Título + panel resumen sticky (fondo vía styles.scss — sin franja gris). */
 .ventas-fijo {
   position: sticky;
   top: 0;
   z-index: 16;
   margin: -0.7rem -1rem 0.75rem;
   padding: 0.7rem 1rem 0.65rem;
-  background: var(--bg);
   isolation: isolate;
   box-sizing: border-box;
 }
@@ -28,7 +97,6 @@
   right: 0;
   bottom: 100%;
   height: 50vh;
-  background: var(--bg);
   pointer-events: none;
 }
 
@@ -46,11 +114,15 @@
 }
 
 .ventas-fijo .corte-aviso {
-  margin-top: 0;
+  margin: 0 0 0.65rem;
 }
 
 .captura-resumen {
   margin: 0;
+}
+
+.captura-resumen .corte-aviso:last-child {
+  margin-bottom: 0;
 }
 
 .captura-panel {
@@ -68,7 +140,10 @@
 
 .fecha-field {
   margin: 0;
-  min-width: 10rem;
+  flex: 0 0 auto;
+  width: 11.5rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .totales-rapidos {
@@ -235,15 +310,30 @@
 }
 
 .stock-hint {
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 
 .stock-hint.disp-warn {
   color: var(--danger);
+}
+
+.stock-det-line {
+  margin: 0.35rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.campo-cantidad {
+  min-width: 0;
 }
 
 .campo-cantidad .campo-cab {
@@ -252,6 +342,7 @@
   justify-content: space-between;
   gap: 0.45rem;
   margin: 0;
+  min-width: 0;
 }
 
 .campo-cantidad .campo-label {
@@ -431,8 +522,7 @@
 
 :host .hist-tabla .col-producto {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 :host .hist-tabla .col-tipo {
@@ -551,7 +641,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
-  align-items: end;
+  align-items: start;
 }
 
 .linea-grid > .campo {
@@ -717,7 +807,6 @@ td.fecha-naranja {
     z-index: 16;
     margin: -0.5rem -0.6rem 0.5rem;
     padding: 0.5rem 0.6rem 0.55rem;
-    background: var(--bg);
     isolation: isolate;
     max-width: none;
     width: auto;
@@ -732,7 +821,6 @@ td.fecha-naranja {
     right: 0;
     bottom: 100%;
     height: 50vh;
-    background: var(--bg);
     pointer-events: none;
   }
 
@@ -895,7 +983,6 @@ td.fecha-naranja {
     z-index: 16;
     margin: -0.7rem -1rem 0.65rem;
     padding: 0.7rem 1rem 0.65rem;
-    background: var(--bg);
     isolation: isolate;
   }
 
@@ -907,7 +994,6 @@ td.fecha-naranja {
     right: 0;
     bottom: 100%;
     height: 50vh;
-    background: var(--bg);
     pointer-events: none;
   }
 

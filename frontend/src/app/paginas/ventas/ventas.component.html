@@ -1,14 +1,13 @@
 <div class="ventas-fijo" [class.teclado-abierto]="tecladoAbierto" #capturaPanel>
   <h2 class="page-title">Ventas</h2>
 
-  @if (fechaUltimoCorte) {
-    <p class="corte-aviso">
-      Última fecha de corte:
-      <strong class="fecha-naranja">{{ fechaUltimoCorte | fechaDmY }}</strong>
-    </p>
-  }
-
   <div class="panel captura-resumen">
+    @if (fechaUltimoCorte) {
+      <p class="corte-aviso">
+        Última fecha de corte:
+        <strong class="fecha-naranja">{{ fechaUltimoCorte | fechaDmY }}</strong>
+      </p>
+    }
     <div class="captura-head">
       <label class="fecha-field">
         Fecha
@@ -118,19 +117,47 @@
             [inputName]="'prod' + l.key"
             [enterAvanza]="true"
             placeholder="Escribe para buscar…"
-            (productoIdChange)="l.productoId = $event; onLineaCambio(l)"
+            (productoIdChange)="l.productoId = $event; l.soloCabeza = null; onLineaCambio(l)"
             (enterConfirmado)="onProductoEnter(i)"
           />
         </label>
+
+        @if (esProductoArmable(l)) {
+          <div class="armado-chips" role="group" [attr.aria-label]="'Forma de venta ' + (i + 1)">
+            <button
+              type="button"
+              class="modo-chip"
+              [class.activo]="!esSoloCabeza(l)"
+              (mousedown)="$event.preventDefault()"
+              (click)="setSoloCabeza(l, false)"
+              title="Vende cabeza + bastón (armado)"
+            >
+              Armado
+            </button>
+            <button
+              type="button"
+              class="modo-chip"
+              [class.activo]="esSoloCabeza(l)"
+              (mousedown)="$event.preventDefault()"
+              (click)="setSoloCabeza(l, true)"
+              title="Vende o usa solo la cabeza (sin bastón)"
+            >
+              Solo cabeza
+            </button>
+          </div>
+        }
 
         <div class="linea-grid">
           <label class="campo campo-cantidad">
             <div class="campo-cab">
               <span class="campo-label">{{ l.modo === 'PESOS' ? 'Pesos' : 'Cantidad' }}</span>
-              @if (l.productoId != null && stockDisponible(l.productoId) != null) {
-                <span class="stock-hint" [class.disp-warn]="excedeStock(l, i)">
-                  Disp. {{ stockDisponible(l.productoId) | number: '1.0-2' }}
-                  {{ l.modo === 'PESOS' ? unidadFisicaDe(l) : unidadDe(l) }}
+              @if (l.productoId != null && stockDisponibleLinea(l) != null) {
+                <span
+                  class="stock-hint"
+                  [class.disp-warn]="excedeStock(l, i)"
+                  [title]="tituloStockLinea(l)"
+                >
+                  Disp. {{ stockDisponibleLinea(l) | number: '1.0-2' }}
                 </span>
               }
             </div>
@@ -174,8 +201,8 @@
                   appClearable
                   [(ngModel)]="l.precioManual"
                   [name]="'precio' + l.key"
-                  [placeholder]="pistaPrecioMayoreo(l)"
-                  [title]="tituloPistaMayoreo(l)"
+                  [placeholder]="esSoloCabeza(l) ? pistaPrecioCabeza(l) : pistaPrecioMayoreo(l)"
+                  [title]="esSoloCabeza(l) ? (pistaRangoPrecio(l) || 'Precio de la cabeza') : tituloPistaMayoreo(l)"
                   (ngModelChange)="onLineaCambio(l)"
                   (focus)="onCampoFocus($event)"
                   (keydown.enter)="onCampoEnter($event, i, 'precio')"
@@ -227,6 +254,9 @@
             }
           </div>
         </div>
+        @if (detalleStockCabeza(l); as det) {
+          <p class="stock-det-line muted">{{ det }}</p>
+        }
         @if (l.modo === 'PESOS' && cantidadADar(l); as dar) {
           <p class="pista-pesos">
             Dar
@@ -275,6 +305,7 @@
       type="button"
       class="btn-guardar-filas guardar-ticket"
       (click)="guardarTodas()"
+      (touchend)="onGuardarTouchEnd($event)"
       [disabled]="guardando || lineasConDatos === 0 || hayExcesoStock"
     >
       {{ etiquetaGuardar }}
@@ -311,7 +342,7 @@
           [ngModel]="filtroTexto"
           (ngModelChange)="onFiltroTexto($event)"
           name="filtro"
-          placeholder="Producto o folio..."
+          placeholder="Producto, folio o domicilio..."
           tabindex="-1"
           (keydown.enter)="onBuscarEnter($event)"
         />
@@ -359,7 +390,17 @@
             <td class="col-fecha" [class.fecha-naranja]="esRegistroCorte(v)">
               {{ v.fecha | fechaDmY }}
             </td>
-            <td class="col-producto" [title]="v.productoNombre || ''">{{ v.productoNombre || '—' }}</td>
+            <td class="col-producto" [title]="v.productoNombre || ''">
+              <span class="prod-con-chip">
+                <span class="prod-nom-hist">{{ v.productoNombre || '—' }}</span>
+                @if (esVentaDomicilio(v)) {
+                  <span class="chip-domicilio" title="Entrega a domicilio">Domicilio</span>
+                }
+                @if (esVentaSoloCabeza(v)) {
+                  <span class="chip-cabeza" title="Solo la cabeza (sin bastón)">Solo cabeza</span>
+                }
+              </span>
+            </td>
             <td class="col-tipo" [title]="v.tipoVentaLabel">{{ v.tipoVentaLabel }}</td>
             <td class="col-pago">
               <ng-container *ngTemplateOutlet="pagoMarcaTpl; context: { $implicit: v }" />
@@ -422,7 +463,15 @@
             <ng-container *ngTemplateOutlet="pagoMarcaTpl; context: { $implicit: v }" />
           </span>
         </div>
-        <p class="item-motivo">{{ v.productoNombre || '—' }}</p>
+        <p class="item-motivo">
+          {{ v.productoNombre || '—' }}
+          @if (esVentaDomicilio(v)) {
+            <span class="chip-domicilio" title="Entrega a domicilio">Domicilio</span>
+          }
+          @if (esVentaSoloCabeza(v)) {
+            <span class="chip-cabeza" title="Solo la cabeza (sin bastón)">Solo cabeza</span>
+          }
+        </p>
         <div class="item-fila">
           <strong class="money">
             @if ((v.tipoVenta === 'MUESTRA' || v.tipoVenta === 'CASA') && costoVenta(v) != null) {
@@ -528,9 +577,32 @@
         [productos]="productos"
         [productoId]="formEdit.productoId"
         [inputName]="'editProd' + sufijo"
-        (productoIdChange)="formEdit.productoId = $event"
+        (productoIdChange)="formEdit.productoId = $event; formEdit.soloCabeza = null"
       />
     </label>
+    @if (esProductoArmable(lineaEdit)) {
+      <label>
+        Forma
+        <div class="modo-chips armado-chips">
+          <button
+            type="button"
+            class="modo-chip"
+            [class.activo]="!esSoloCabeza(lineaEdit)"
+            (click)="setSoloCabezaEdit(false)"
+          >
+            Armado
+          </button>
+          <button
+            type="button"
+            class="modo-chip"
+            [class.activo]="esSoloCabeza(lineaEdit)"
+            (click)="setSoloCabezaEdit(true)"
+          >
+            Solo cabeza
+          </button>
+        </div>
+      </label>
+    }
     <label>
       {{ formEdit.modo === 'PESOS' ? 'Pesos' : 'Cantidad' }}
       <input

@@ -1,443 +1,91 @@
 <h2 class="page-title">Publicidad</h2>
 <app-page-alerts [(ok)]="ok" [(error)]="error" />
 
-@if (textoPendienteWa) {
-  <div class="wa-texto-bar" role="status">
-    <div class="wa-texto-bar-copy">
-      <strong>En WhatsApp → «Añadir mensaje»</strong>
-      <span class="muted">Pega ahí el texto (ya está copiado). No lo envíes aparte.</span>
-    </div>
-    <div class="wa-texto-bar-acciones">
-      <button type="button" class="btn-texto-omitir" (click)="cancelarTextoPendiente()">
-        Listo
-      </button>
-      <button
-        type="button"
-        class="btn-whatsapp btn-enviar-texto"
-        (click)="copiarTextoPendiente()"
-        [disabled]="enviandoTexto"
-      >
-        {{ enviandoTexto ? '…' : 'Copiar otra vez' }}
-      </button>
-    </div>
-  </div>
-}
-
-<section class="bloque">
+<section class="panel">
   <header class="bloque-head">
     <div class="bloque-titulos">
-      <h3>Categorías</h3>
-      <span class="muted mini">Asigna productos del inventario · un producto puede ir en varias</span>
-    </div>
-    <div class="bloque-acciones">
-      <button
-        type="button"
-        class="btn-generar"
-        (click)="generarTodasLasCategorias()"
-        [disabled]="generando || !categoriasConProductos.length"
-        title="Genera una imagen por cada categoría con su eslogan"
-      >
-        {{ generando ? 'Generando…' : 'Generar todas' }}
-      </button>
-      <button type="button" class="btn-generar" (click)="abrirNuevaCategoria()" [disabled]="generando">
-        + Nueva categoría
-      </button>
+      <h3>Productos para el texto</h3>
+      <span class="muted mini">
+        {{ seleccionCount }} seleccionado{{ seleccionCount === 1 ? '' : 's' }}
+      </span>
     </div>
   </header>
-  <div class="cat-grid">
-    @for (c of categorias; track c.id) {
-      <article
-        class="cat-card"
-        [class.jarceria]="c.depto === 'JARCERIA'"
-        [class.activa]="categoriaLote === c.id"
-        [class.vacia]="c.count === 0"
-      >
-        <div class="cat-body">
-          <strong>{{ c.nombre }}</strong>
-          <span class="cat-count">{{ c.count }} producto{{ c.count === 1 ? '' : 's' }}</span>
-          <div class="cat-acciones">
-            <button
-              type="button"
-              class="cat-gen"
-              (click)="generarPorCategoria(c)"
-              [disabled]="generando || c.count === 0"
-            >
-              {{ generando && categoriaLote === c.id ? '…' : 'Generar' }}
-            </button>
-            <button type="button" class="cat-edit" (click)="abrirEditarCategoria(c, $event)" title="Editar">
-              Editar
-            </button>
-            <button type="button" class="cat-del" (click)="eliminarCategoria(c, $event)" title="Eliminar">
-              ×
-            </button>
-          </div>
-        </div>
-      </article>
-    } @empty {
-      <p class="muted">No hay categorías. Crea la primera.</p>
-    }
-  </div>
-</section>
 
-<section class="bloque">
-  <header class="bloque-head">
-    <div class="bloque-titulos">
-      <h3>Promos listas</h3>
-      @if (loteLabel) {
-        <span class="muted mini">Lote {{ loteLabel }}</span>
+  <label class="filtro">
+    Buscar
+    <input
+      type="search"
+      appClearable
+      [(ngModel)]="filtro"
+      name="filtroPub"
+      placeholder="Nombre del producto"
+      autocomplete="off"
+    />
+  </label>
+
+  @if (cargando) {
+    <p class="muted">Cargando inventario…</p>
+  } @else if (!productos.length) {
+    <p class="muted">No hay productos con precio de venta.</p>
+  } @else {
+    <ul class="prod-lista" role="listbox" aria-label="Productos">
+      @for (p of filtrados; track p.id) {
+        <li>
+          <label class="prod-row" [class.sel]="estaSeleccionado(p.id)">
+            <input
+              type="checkbox"
+              [checked]="estaSeleccionado(p.id)"
+              (change)="toggle(p)"
+            />
+            <span class="prod-nom">{{ p.nombre }}</span>
+            <span class="prod-precio">{{ precioLabel(p) }}</span>
+          </label>
+        </li>
+      } @empty {
+        <li class="muted">Ningún producto coincide con la búsqueda.</li>
       }
-      @if (categoriaLote) {
-        <span class="chip-depto" [class.jarceria]="deptoLote === 'JARCERIA'">
-          {{ labelCategoria(categoriaLote) }}
-        </span>
-      }
-    </div>
-    <div class="bloque-acciones">
-      <button
-        type="button"
-        class="btn-nav-lote"
-        (click)="loteAnterior()"
-        [disabled]="generando || !puedeAnterior"
-        title="Generación anterior"
-      >
-        ← Anterior
-      </button>
-      <button
-        type="button"
-        class="btn-nav-lote"
-        (click)="loteSiguiente()"
-        [disabled]="generando || !puedeSiguiente"
-        title="Generación siguiente"
-      >
-        Siguiente →
-      </button>
-      <button
-        type="button"
-        class="btn-guardar-sel"
-        (click)="agregarSeleccionadas()"
-        [disabled]="guardandoSeleccion || seleccionCount === 0"
-      >
-        {{
-          guardandoSeleccion
-            ? 'Guardando…'
-            : seleccionCount
-              ? `Agregar ${seleccionCount} a galería`
-              : 'Agregar a galería'
-        }}
-      </button>
-    </div>
-  </header>
-  @if (!categorias.length) {
-    <p class="muted promo-vacio">Crea una categoría y asígnale productos para generar publicidad.</p>
-  } @else if (!categoriasConProductos.length) {
-    <p class="muted promo-vacio">Asigna productos a una categoría; cada flyer usa el eslogan de esa categoría.</p>
-  } @else if (!promosNuevas.length && !generando) {
-    <p class="muted promo-vacio">Pulsa Generar en una categoría o Generar todas.</p>
+    </ul>
   }
-  <div class="promo-grid" [class.cambiando]="generando">
-    @for (p of promosNuevas; track p.id) {
-      <article
-        class="promo-card ui-card"
-        [class.seleccionada]="p.seleccionada"
-        (click)="abrirPreview(p)"
-      >
-        <div
-          class="thumb-wrap"
-          [class.vertical]="p.vertical || p.src.includes('status')"
-          [style.background-image]="fondoGaleria(p.src)"
-        >
-          <img [src]="p.src" [alt]="p.titulo" loading="eager" decoding="async" />
-          @if (p.blob) {
-            <label class="chip-sel" (click)="$event.stopPropagation()">
-              <input
-                type="checkbox"
-                [checked]="!!p.seleccionada"
-                (change)="toggleSeleccion(p, $event)"
-              />
-              Galería
-            </label>
-          }
-          <span class="chip-ver">Ver</span>
-        </div>
-        <div class="promo-body">
-          <h4>{{ p.titulo }}</h4>
-          @if (p.categoria) {
-            <span class="chip-depto mini" [class.jarceria]="p.departamento === 'JARCERIA'">
-              {{ labelCategoria(p.categoria) }}
-            </span>
-          } @else if (p.departamento) {
-            <span class="chip-depto mini" [class.jarceria]="p.departamento === 'JARCERIA'">
-              {{ p.departamento === 'JARCERIA' ? 'Jarcería' : 'Limpieza' }}
-            </span>
-          }
-          @if (p.descripcion) {
-            <p class="muted">{{ p.descripcion }}</p>
-          }
-          <button
-            type="button"
-            class="btn-whatsapp"
-            (click)="compartir(p, $event)"
-            [disabled]="compartiendoId === p.id"
-          >
-            {{ compartiendoId === p.id ? 'Preparando…' : 'WhatsApp' }}
-          </button>
-        </div>
-      </article>
-    } @empty {
-      @if (generando) {
-        <p class="muted">Generando…</p>
-      }
-    }
-  </div>
 </section>
 
-<section class="bloque">
+<section class="panel" style="margin-top: 1rem">
   <header class="bloque-head">
     <div class="bloque-titulos">
-      <h3>Galería Amorcas</h3>
-      @if (cargandoGaleria) {
-        <span class="muted mini">Cargando…</span>
-      }
+      <h3>Texto WhatsApp</h3>
+    </div>
+    <div class="bloque-acciones">
+      <button type="button" class="secondary" (click)="regenerarTexto()" [disabled]="!seleccionCount">
+        Regenerar
+      </button>
+      <button type="button" class="secondary" (click)="copiar()" [disabled]="enviando || !texto">
+        Copiar
+      </button>
+      <button
+        type="button"
+        class="btn-whatsapp"
+        (click)="enviarWhatsApp()"
+        [disabled]="enviando || !texto"
+        [attr.title]="enviando ? 'Enviando…' : 'Enviar por WhatsApp'"
+      >
+        @if (enviando) {
+          …
+        } @else {
+          <span class="wa-label-full">Enviar por WhatsApp</span>
+          <span class="wa-label-short">WhatsApp</span>
+        }
+      </button>
     </div>
   </header>
 
-  <div class="galeria-upload ui-card">
-    <div class="upload-row">
-      <label class="campo">
-        Título (opcional)
-        <input type="text" [(ngModel)]="nuevoTitulo" name="nuevoTitulo" placeholder="Ej. Promo marzo" />
-      </label>
-      <label class="campo">
-        Nota (opcional)
-        <input type="text" [(ngModel)]="nuevoDesc" name="nuevoDesc" placeholder="Descripción corta" />
-      </label>
-      <label class="btn-agregar">
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          (change)="onElegirArchivo($event)"
-          [disabled]="subiendo"
-          hidden
-        />
-        {{ subiendo ? 'Subiendo…' : '+ Agregar imagen' }}
-      </label>
-    </div>
-  </div>
-
-  <div class="promo-grid">
-    @for (p of promosGaleria; track p.id) {
-      <article class="promo-card ui-card" (click)="abrirPreview(p)">
-        <div class="thumb-wrap" [style.background-image]="fondoGaleria(p.src)">
-          <img
-            [src]="p.src"
-            [alt]="p.titulo"
-            loading="eager"
-            decoding="async"
-          />
-          <span class="chip-ver">Ver</span>
-          @if (p.eliminable) {
-            <button
-              type="button"
-              class="btn-borrar"
-              (click)="borrar(p, $event)"
-              [disabled]="borrandoId === p.id"
-              title="Quitar de la galería"
-              aria-label="Quitar de la galería"
-            >
-              {{ borrandoId === p.id ? '…' : '×' }}
-            </button>
-          }
-        </div>
-        <div class="promo-body">
-          <h4>{{ p.titulo }}</h4>
-          @if (p.descripcion) {
-            <p class="muted">{{ p.descripcion }}</p>
-          }
-          <button
-            type="button"
-            class="btn-whatsapp"
-            (click)="compartir(p, $event)"
-            [disabled]="compartiendoId === p.id"
-          >
-            {{ compartiendoId === p.id ? 'Preparando…' : 'WhatsApp' }}
-          </button>
-        </div>
-      </article>
-    } @empty {
-      @if (!cargandoGaleria) {
-        <p class="muted">No hay imágenes en la galería. Agrega la primera.</p>
-      }
-    }
-  </div>
+  @if (!texto) {
+    <p class="muted">Elige productos para armar el mensaje.</p>
+  } @else {
+    <textarea
+      class="texto-wa"
+      rows="16"
+      [(ngModel)]="texto"
+      name="textoWa"
+      aria-label="Texto para WhatsApp"
+    ></textarea>
+  }
 </section>
-
-@if (preview) {
-  <div class="lightbox" (click)="cerrarPreview()" role="dialog" aria-modal="true">
-    <div class="lightbox-panel" (click)="$event.stopPropagation()">
-      <button type="button" class="lightbox-x" (click)="cerrarPreview()" aria-label="Cerrar">×</button>
-      <img [src]="preview.src" [alt]="preview.titulo" decoding="async" />
-      <div class="lightbox-foot">
-        <div>
-          <strong>{{ preview.titulo }}</strong>
-          @if (preview.descripcion) {
-            <p class="muted">{{ preview.descripcion }}</p>
-          }
-        </div>
-        <div class="lightbox-acciones">
-          @if (preview.eliminable) {
-            <button
-              type="button"
-              class="btn-borrar-texto"
-              (click)="borrar(preview!, $event)"
-              [disabled]="borrandoId === preview.id"
-            >
-              Quitar
-            </button>
-          }
-          <button
-            type="button"
-            class="btn-whatsapp"
-            (click)="compartir(preview!)"
-            [disabled]="compartiendoId === preview.id"
-          >
-            WhatsApp
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- Portal a body: evita que main { overflow } recorte el modal al escribir. -->
-<ng-template #catEditorTpl>
-  <div class="lightbox cat-editor" (click)="cerrarEditorCategoria()" role="dialog" aria-modal="true">
-    <div class="lightbox-panel cat-editor-panel" (click)="$event.stopPropagation()">
-      <button type="button" class="lightbox-x" (click)="cerrarEditorCategoria()" aria-label="Cerrar">×</button>
-      <h3>{{ catForm.id ? 'Editar categoría' : 'Nueva categoría' }}</h3>
-      <form class="cat-form" (ngSubmit)="guardarCategoria()">
-        <div class="cat-form-scroll">
-          <div class="cat-form-row">
-            <label class="campo">
-              Nombre
-              <input
-                type="text"
-                [(ngModel)]="catForm.nombre"
-                name="catNombre"
-                required
-                placeholder="Ej. Suavizantes"
-              />
-            </label>
-            <label class="campo">
-              Departamento
-              <select [(ngModel)]="catForm.departamento" name="catDepto">
-                <option value="LIMPIEZA">Limpieza</option>
-                <option value="JARCERIA">Jarcería</option>
-              </select>
-            </label>
-          </div>
-          <label class="campo">
-            Productos del inventario
-            <input
-              type="text"
-              [(ngModel)]="catForm.filtroProd"
-              name="catFiltro"
-              placeholder="Buscar producto…"
-              appClearable
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-            />
-          </label>
-          @if (catForm.productoIds.length) {
-            <div class="cat-chips">
-              @for (id of catForm.productoIds; track id) {
-                <button type="button" class="cat-chip" (click)="quitarProductoSeleccionado(id, $event)">
-                  {{ nombreProducto(id) }} ×
-                </button>
-              }
-            </div>
-          }
-          <div class="cat-prod-list" role="listbox" aria-label="Productos">
-            @for (p of productosPicker; track p.id) {
-              <label class="cat-prod-item" [class.on]="productoSeleccionado(p.id)">
-                <input
-                  type="checkbox"
-                  [checked]="productoSeleccionado(p.id)"
-                  (change)="toggleProducto(p.id)"
-                />
-                <span class="cat-prod-nombre">{{ p.nombre }}</span>
-                <span class="muted mini money">${{ p.precioVentaHoy | number: '1.2-2' }}</span>
-              </label>
-            } @empty {
-              <p class="muted mini">{{ pickerVacioHint }}</p>
-            }
-          </div>
-          <label class="campo">
-            Eslogan (opcional)
-            <input
-              type="text"
-              [(ngModel)]="catForm.slogan"
-              name="catSlogan"
-              placeholder="¡ROPA SUAVE AL PRECIO DEL GRANEL!"
-            />
-          </label>
-          <label class="campo">
-            Imagen estática (opcional)
-            <input
-              type="text"
-              [(ngModel)]="catForm.imagenEstatica"
-              (blur)="onImagenEstaticaChange()"
-              name="catStatic"
-              placeholder="/publicidad/prod-suavizante.jpg"
-            />
-          </label>
-          @if (catForm.id) {
-            <div class="cat-img-block">
-              @if (catPreviewSrc) {
-                <div class="cat-preview-lg" [class.subiendo]="catSubiendoImg">
-                  <img [src]="catPreviewSrc" alt="Vista previa de la foto" />
-                  @if (catSubiendoImg) {
-                    <span class="cat-preview-badge">Subiendo…</span>
-                  }
-                </div>
-              } @else {
-                <p class="muted mini">Elige una foto para verla aquí antes de generar.</p>
-              }
-              <div class="cat-img-row">
-                <label class="btn-agregar">
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    (change)="onElegirImagenCategoria($event)"
-                    [disabled]="catSubiendoImg"
-                    hidden
-                  />
-                  {{ catSubiendoImg ? 'Subiendo…' : catPreviewSrc ? 'Cambiar foto' : 'Subir foto' }}
-                </label>
-                @if (catPreviewSrc) {
-                  <button
-                    type="button"
-                    class="btn-borrar-texto"
-                    (click)="quitarImagenCategoria()"
-                    [disabled]="catSubiendoImg"
-                  >
-                    Quitar
-                  </button>
-                }
-              </div>
-            </div>
-          } @else {
-            <p class="muted mini">Guarda y luego sube la foto: irá en el banner del flyer al generar.</p>
-          }
-        </div>
-        <div class="cat-form-acciones">
-          <button type="button" class="btn-texto-omitir" (click)="cerrarEditorCategoria()">Cancelar</button>
-          <button type="submit" class="btn-generar" [disabled]="catGuardando">
-            {{ catGuardando ? 'Guardando…' : 'Guardar' }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-</ng-template>

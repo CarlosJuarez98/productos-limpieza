@@ -30,9 +30,11 @@ type NavIcon =
   | 'armar'
   | 'traspasos'
   | 'caja'
+  | 'cuentas'
   | 'apartados'
   | 'inversion'
   | 'precios'
+  | 'calcular'
   | 'uso-casa'
   | 'lista'
   | 'menu';
@@ -65,17 +67,19 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     { path: '/ventas', label: 'Ventas', icon: 'ventas' },
     { path: '/domicilio', label: 'Domicilio', icon: 'domicilio' },
     { path: '/inventario', label: 'Inventario', icon: 'inventario' },
+    { path: '/calcular-precios', label: 'Calcular precios', short: 'Calcular', icon: 'calcular' },
     { path: '/entradas', label: 'Entrada de proveedor', short: 'Entradas', icon: 'entradas' },
     { path: '/surtir', label: 'Surtir', icon: 'surtir' },
     { path: '/traspasos', label: 'Traspasos', icon: 'traspasos' },
     { path: '/caja', label: 'Caja', icon: 'caja' },
+    { path: '/cuentas-deposito', label: 'Cuentas depósito', short: 'Cuentas', icon: 'cuentas' },
     { path: '/apartados', label: 'Apartados', icon: 'apartados' },
     { path: '/inversion', label: 'Inversión', icon: 'inversion' },
     { path: '/precios', label: 'Histórico precios', short: 'Precios', icon: 'precios' },
     { path: '/uso-casa', label: 'Uso en casa', short: 'Uso casa', icon: 'uso-casa' },
   ];
 
-  /** Móvil: barra inferior (operación diaria). */
+  /** Móvil: barra inferior (atajos); mismo orden relativo que en escritorio. */
   readonly bottomLinks: NavLink[] = [
     { path: '/ventas', label: 'Ventas', icon: 'ventas' },
     { path: '/domicilio', label: 'Domicilio', icon: 'domicilio' },
@@ -83,21 +87,8 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     { path: '/caja', label: 'Caja', icon: 'caja' },
   ];
 
-  /** Solo aparecen en Más (escritorio y móvil). */
+  /** Solo aparecen en Más (escritorio). */
   readonly moreOnlyLinks: NavLink[] = [
-    { path: '/lista-precios', label: 'Lista precios', icon: 'lista' },
-    { path: '/publicidad', label: 'Publicidad', icon: 'publicidad' },
-  ];
-
-  /** Móvil: resto de secciones + lista/publicidad. */
-  readonly moreLinks: NavLink[] = [
-    { path: '/entradas', label: 'Entradas', icon: 'entradas' },
-    { path: '/surtir', label: 'Surtir / Pedido', icon: 'surtir' },
-    { path: '/traspasos', label: 'Traspasos', icon: 'traspasos' },
-    { path: '/apartados', label: 'Apartados', icon: 'apartados' },
-    { path: '/inversion', label: 'Inversión', icon: 'inversion' },
-    { path: '/precios', label: 'Histórico precios', icon: 'precios' },
-    { path: '/uso-casa', label: 'Uso en casa', icon: 'uso-casa' },
     { path: '/lista-precios', label: 'Lista precios', icon: 'lista' },
     { path: '/publicidad', label: 'Publicidad', icon: 'publicidad' },
   ];
@@ -165,10 +156,13 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     return this.masLinksVista.some((l) => this.router.url.startsWith(l.path));
   }
 
-  /** En móvil el sheet trae todas las secciones secundarias; en escritorio solo Lista y Publicidad. */
+  /**
+   * Escritorio: Lista + Publicidad.
+   * Móvil: mismo orden que la barra de escritorio (Ventas → … → Uso casa → Lista → Publicidad).
+   */
   get masLinksVista(): NavLink[] {
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
-      return this.moreLinks;
+      return [...this.links, ...this.moreOnlyLinks];
     }
     return this.moreOnlyLinks;
   }

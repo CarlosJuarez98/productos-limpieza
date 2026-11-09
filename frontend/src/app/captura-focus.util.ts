@@ -435,3 +435,26 @@ export function navegarCampos(
   }
   return false;
 }
+
+/**
+ * Móvil: el primer toque en Guardar suele solo cerrar el teclado (blur + bottom-nav)
+ * y el click se pierde. En touchend ejecutamos la acción y evitamos el click fantasma.
+ */
+export function capturaCtaTouchEnd(ev: TouchEvent, action: () => void): void {
+  if (ev.cancelable) ev.preventDefault();
+  action();
+}
+
+/**
+ * Retrasa quitar body.captura-teclado para que el botón bajo el dedo no se mueva
+ * al reaparecer header/bottom-nav antes del click.
+ */
+export function programarQuitarCapturaTeclado(
+  aplicar: () => void,
+  delayMs = 280
+): ReturnType<typeof setTimeout> {
+  return setTimeout(() => {
+    if (capturaTecladoAbierto() || focoEnCapturaLinea()) return;
+    aplicar();
+  }, delayMs);
+}

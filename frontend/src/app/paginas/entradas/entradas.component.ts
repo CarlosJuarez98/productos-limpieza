@@ -27,6 +27,7 @@ import { PullRefreshService } from '../../pull-refresh.service';
 import { alinearLineasCaptura, capturaEsMovil, capturaLineasVacias, capturaBreakpointCambio, capturaTieneFocoEnCampo, PaginacionEstado } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
 import {
+  capturaCtaTouchEnd,
   capturaGuardarScrollMain,
   capturaPaginaVisible,
   capturaRestaurarScrollMain,
@@ -1702,6 +1703,11 @@ export class EntradasComponent implements OnInit, OnDestroy {
       .filter((i) => i.cantidad > this.stockDe(i.productoInsumoId) + 1e-9)
       .map((i) => `${i.nombre} (necesitas ${i.cantidad}, hay ${this.stockDe(i.productoInsumoId)})`)
       .join('; ');
+  }
+
+  onGuardarTouchEnd(ev: TouchEvent): void {
+    if (this.guardando) return;
+    capturaCtaTouchEnd(ev, () => this.guardar());
   }
 
   guardar(): void {

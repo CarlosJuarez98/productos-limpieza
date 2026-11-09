@@ -12,5 +12,18 @@ public record VentaRequest(
     @NotNull BigDecimal cantidad,
     /** Obligatorio en mayoreo: total cobrado. En otros tipos se ignora. */
     BigDecimal total,
-    Boolean pagoTarjeta
-) {}
+    Boolean pagoTarjeta,
+    /** Si true y el producto usa bastón: vende/descuenta solo la cabeza. */
+    Boolean soloCabeza
+) {
+  /** Compat: clientes viejos sin soloCabeza. */
+  public VentaRequest(
+      LocalDate fecha,
+      Long productoId,
+      TipoVenta tipoVenta,
+      BigDecimal cantidad,
+      BigDecimal total,
+      Boolean pagoTarjeta) {
+    this(fecha, productoId, tipoVenta, cantidad, total, pagoTarjeta, null);
+  }
+}

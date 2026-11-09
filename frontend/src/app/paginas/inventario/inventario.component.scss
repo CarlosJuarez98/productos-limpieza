@@ -688,6 +688,33 @@ td.col-compra,
   max-width: 12rem;
 }
 
+.sug-principal {
+  display: block;
+  font-variant-numeric: tabular-nums;
+
+  small {
+    font-size: 0.72em;
+    font-weight: 650;
+    opacity: 0.85;
+  }
+}
+
+.sug-desglose {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.sug-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
 td.bajo-minimo,
 .bajo-minimo {
   /* Rojo más intenso: bajo el mínimo sugerido */
@@ -953,15 +980,20 @@ input[readonly] {
     z-index: 5;
     margin: -0.5rem -0.6rem 0.75rem;
     padding: 0.55rem 0.6rem 0.65rem;
-    background: #f7fbf8;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    /* Fondo = página (styles.scss); sin franja gris. */
+    background-color: #f4fbfd;
+    background-image: var(--page-bg-image);
+    background-attachment: fixed;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
     isolation: isolate;
 
     &::before {
       content: '';
       position: absolute;
       inset: -1.25rem 0 0;
-      background: #f7fbf8;
+      background-color: #f4fbfd;
+      background-image: var(--page-bg-image);
+      background-attachment: fixed;
       z-index: 0;
       pointer-events: none;
     }
@@ -977,7 +1009,8 @@ input[readonly] {
     z-index: 1;
     margin: 0;
     padding: 0;
-    background: #f7fbf8;
+    background-color: transparent;
+    background-image: none;
     border-bottom: none;
     box-shadow: none;
 

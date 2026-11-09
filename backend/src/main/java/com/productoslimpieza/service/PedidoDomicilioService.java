@@ -100,10 +100,12 @@ public class PedidoDomicilioService {
     aplicarCabecera(p, req);
     reemplazarItems(p, req.lineas(), req.fecha());
     if (eraEntregada) {
-      LocalDate fechaVenta =
-          p.getFechaEntrega() != null ? p.getFechaEntrega() : LocalDate.now(ZONA);
+      // Ventas siempre con la fecha en que se levantó el pedido.
+      LocalDate fechaVenta = p.getFecha() != null ? p.getFecha() : LocalDate.now(ZONA);
       registrarVentasEntrega(p, fechaVenta, null);
-      p.setFechaEntrega(fechaVenta);
+      if (p.getFechaEntrega() == null) {
+        p.setFechaEntrega(LocalDate.now(ZONA));
+      }
       p.setEstado(EstadoPedidoDomicilio.ENTREGADA);
     }
     return toDto(repo.save(p));
@@ -116,16 +118,20 @@ public class PedidoDomicilioService {
     if (p.getItems().isEmpty()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El pedido no tiene productos");
     }
-    LocalDate fechaVenta =
+    if (p.getFecha() == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El pedido no tiene fecha");
+    }
+    // Día en que se entrega (auditoría); la venta usa la fecha de levantamiento.
+    LocalDate fechaEntrega =
         req != null && req.fecha() != null ? req.fecha() : LocalDate.now(ZONA);
-    if (fechaVenta.isAfter(LocalDate.now(ZONA))) {
+    if (fechaEntrega.isAfter(LocalDate.now(ZONA))) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "La fecha de entrega no puede ser futura");
     }
     Boolean pagoPedido = req != null ? req.pagoTarjeta() : null;
-    registrarVentasEntrega(p, fechaVenta, pagoPedido);
+    registrarVentasEntrega(p, p.getFecha(), pagoPedido);
     p.setEstado(EstadoPedidoDomicilio.ENTREGADA);
-    p.setFechaEntrega(fechaVenta);
+    p.setFechaEntrega(fechaEntrega);
     return toDto(repo.save(p));
   }
 
@@ -159,7 +165,9 @@ public class PedidoDomicilioService {
               it.getTotal(),
               lineaTarjeta));
     }
-    List<VentaDto> ventas = ventaService.crearLote(new VentasLoteRequest(fechaVenta, lineas));
+    // Fecha = levantamiento del pedido; marcar domicilio para el listado de ventas.
+    List<VentaDto> ventas =
+        ventaService.crearLote(new VentasLoteRequest(fechaVenta, lineas), true, true);
     if (ventas.isEmpty()) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "No se pudieron registrar las ventas");
@@ -182,9 +190,18 @@ public class PedidoDomicilioService {
 
   /** Pedidos entregados antes de guardar ventaIds: intenta emparejar por fecha + líneas. */
   private List<Long> resolverVentasLegado(PedidoDomicilio p) {
-    LocalDate fecha = p.getFechaEntrega() != null ? p.getFechaEntrega() : p.getFecha();
-    if (fecha == null || p.getItems().isEmpty()) return List.of();
-    List<Venta> candidatas = ventaRepo.findByFechaBetweenOrderByFechaDescIdDesc(fecha, fecha);
+    if (p.getItems().isEmpty()) return List.of();
+    // Nuevos: venta = fecha levantamiento. Legado: a veces = fecha entrega.
+    List<LocalDate> fechas = new ArrayList<>();
+    if (p.getFecha() != null) fechas.add(p.getFecha());
+    if (p.getFechaEntrega() != null && !p.getFechaEntrega().equals(p.getFecha())) {
+      fechas.add(p.getFechaEntrega());
+    }
+    if (fechas.isEmpty()) return List.of();
+    List<Venta> candidatas = new ArrayList<>();
+    for (LocalDate f : fechas) {
+      candidatas.addAll(ventaRepo.findByFechaBetweenOrderByFechaDescIdDesc(f, f));
+    }
     Set<Long> usados = new HashSet<>();
     List<Long> hallados = new ArrayList<>();
     for (PedidoDomicilioItem it : p.getItems()) {

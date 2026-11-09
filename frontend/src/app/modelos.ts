@@ -82,6 +82,10 @@ export interface Venta {
   pagoTarjeta?: boolean;
   /** Folio de ticket del día; null en ventas antiguas sin folio. */
   folio?: number | null;
+  /** True si la venta vino de entregar un pedido a domicilio. */
+  domicilio?: boolean;
+  /** Producto con bastón vendido solo como cabeza (sin bastón). */
+  soloCabeza?: boolean;
 }
 
 export interface Entrada {
@@ -127,6 +131,11 @@ export interface InventarioItem {
   bastonProductoId?: number | null;
   pendienteArmar?: number;
   stockArmado?: number;
+  /** Costo solo de la cabeza (sin bastón). */
+  precioCompraCabeza?: number;
+  /** Min/máx sugeridos si se vende solo la cabeza. */
+  precioMinimoCabeza?: number;
+  precioMaximoCabeza?: number;
 }
 
 export interface ArmadoResultado {
@@ -199,6 +208,19 @@ export interface CajaResumen {
   transferencias: MovimientoCaja[];
   /** Ventas cobradas con tarjeta (suman al banco). */
   totalVendidoTarjeta?: number;
+}
+
+/** Tarjeta/cuenta para que clientes depositen. */
+export interface CuentaDeposito {
+  id: number;
+  alias: string;
+  banco: string | null;
+  tipo: 'TARJETA' | 'CUENTA' | 'CLABE' | 'OTRO' | string;
+  numero: string;
+  titular: string | null;
+  nota: string | null;
+  orden: number;
+  activo: boolean;
 }
 
 export interface CortePeriodo {

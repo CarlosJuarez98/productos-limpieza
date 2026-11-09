@@ -384,6 +384,22 @@ export class InventarioComponent implements OnInit, OnDestroy {
     };
   }
 
+  /** Rangos de venta sugeridos: armado (lista) y solo cabeza. */
+  rangosPrecioArmar(i: InventarioItem): {
+    minArmado: number;
+    maxArmado: number;
+    minCabeza: number;
+    maxCabeza: number;
+  } | null {
+    if (!this.enListaArmar(i)) return null;
+    const minArmado = Number(i.precioMinimoSugerido) || 0;
+    const maxArmado = Number(i.precioMaximoSugerido) || 0;
+    const minCabeza = Number(i.precioMinimoCabeza) || 0;
+    const maxCabeza = Number(i.precioMaximoCabeza) || 0;
+    if (minArmado <= 0 && maxArmado <= 0 && minCabeza <= 0 && maxCabeza <= 0) return null;
+    return { minArmado, maxArmado, minCabeza, maxCabeza };
+  }
+
   private hoyLocal(): string {
     const d = new Date();
     const y = d.getFullYear();

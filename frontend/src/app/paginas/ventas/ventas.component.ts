@@ -15,6 +15,7 @@ import { Subscription } from 'rxjs';
 import { ApiService } from '../../api.service';
 import { CapturaDraftService } from '../../captura-draft.service';
 import {
+  capturaCtaTouchEnd,
   capturaGuardarScrollMain,
   capturaPaginaVisible,
   capturaRestaurarScrollMain,
@@ -23,6 +24,7 @@ import {
   esMovilTactil,
   focoEnCapturaLinea,
   observarTecladoCaptura,
+  programarQuitarCapturaTeclado,
   scrollCampoCaptura,
   scrollEnMain,
   scrollLineaCapturaComfort,
@@ -50,6 +52,11 @@ interface LineaVenta {
   precioManual: number | null;
   total: number | null;
   pagoTarjeta: boolean;
+  /**
+   * Productos con bastón: true = solo cabeza; false = armado (cabeza+bastón).
+   * null = no aplica.
+   */
+  soloCabeza: boolean | null;
 }
 
 type FormEditVenta = {
@@ -60,6 +67,7 @@ type FormEditVenta = {
   precioManual: number | null;
   total: number | null;
   pagoTarjeta: boolean;
+  soloCabeza: boolean | null;
 };
 
 type DraftVentas = {
@@ -122,6 +130,7 @@ export class VentasComponent implements OnInit, OnDestroy {
   private nextKey = 1;
   private pullSub?: Subscription;
   private tecladoCleanup?: () => void;
+  private tecladoUiTimer: ReturnType<typeof setTimeout> | null = null;
   private filtroTimer: ReturnType<typeof setTimeout> | null = null;
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
   private focusTimer: ReturnType<typeof setTimeout> | null = null;
@@ -192,10 +201,16 @@ export class VentasComponent implements OnInit, OnDestroy {
     const enLinea = focoEnCapturaLinea(ae);
     const next = capturaTecladoAbierto() && enLinea;
     const cerro = this.tecladoAbierto && !next;
-    if (next !== this.tecladoAbierto) {
-      this.tecladoAbierto = next;
-      document.body.classList.toggle('captura-teclado', next);
-      this.cdr.detectChanges();
+    if (next) {
+      if (this.tecladoUiTimer != null) {
+        clearTimeout(this.tecladoUiTimer);
+        this.tecladoUiTimer = null;
+      }
+      if (!this.tecladoAbierto) {
+        this.tecladoAbierto = true;
+        document.body.classList.add('captura-teclado');
+        this.cdr.detectChanges();
+      }
     }
     if (cerro) {
       // Salto producto→cantidad: el foco sigue en captura; no anclar ni bajar scroll.
@@ -205,10 +220,15 @@ export class VentasComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
         return;
       }
-      document.body.classList.remove('captura-teclado');
-      // No anclar al cambiar de ventana (visibility hidden → teclado “cierra”).
-      if (!capturaPaginaVisible()) return;
-      setTimeout(() => this.anclarLineaTrasTeclado(), 160);
+      // Retrasar quitar captura-teclado: si no, el Guardar se mueve y come el 1.er toque.
+      if (this.tecladoUiTimer != null) clearTimeout(this.tecladoUiTimer);
+      this.tecladoUiTimer = programarQuitarCapturaTeclado(() => {
+        this.tecladoUiTimer = null;
+        this.tecladoAbierto = false;
+        document.body.classList.remove('captura-teclado');
+        this.cdr.detectChanges();
+        if (capturaPaginaVisible()) this.anclarLineaTrasTeclado();
+      });
       return;
     }
     if (recolocar && next && ae instanceof HTMLInputElement) {
@@ -220,6 +240,11 @@ export class VentasComponent implements OnInit, OnDestroy {
         setTimeout(() => scrollCampoCaptura(ae, { forceTop }), 280);
       });
     }
+  }
+
+  onGuardarTouchEnd(ev: TouchEvent): void {
+    if (this.guardando || this.lineasConDatos === 0 || this.hayExcesoStock) return;
+    capturaCtaTouchEnd(ev, () => void this.guardarTodas());
   }
 
   /** Tras cerrar teclado: scroll cómodo a la línea activa o la última venta. */
@@ -265,6 +290,10 @@ export class VentasComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.tecladoCleanup?.();
     this.tecladoCleanup = undefined;
+    if (this.tecladoUiTimer != null) {
+      clearTimeout(this.tecladoUiTimer);
+      this.tecladoUiTimer = null;
+    }
     document.body.classList.remove('captura-teclado');
     this.persistirBorrador();
     this.pullSub?.unsubscribe();
@@ -336,11 +365,13 @@ export class VentasComponent implements OnInit, OnDestroy {
     }
     if (q) {
       const folioQ = Number(q.replace(/^#/, ''));
+      const buscaDom = 'domicilio'.startsWith(q) || q === 'dom' || q === 'domi';
       base = base.filter((v) => {
         const nom = (v.productoNombre ?? '').toLowerCase().includes(q);
         const folioHit =
           Number.isFinite(folioQ) && folioQ > 0 && v.folio != null && Number(v.folio) === folioQ;
-        return nom || folioHit || String(v.folio ?? '').includes(q);
+        const domHit = buscaDom && this.esVentaDomicilio(v);
+        return nom || folioHit || String(v.folio ?? '').includes(q) || domHit;
       });
     }
     this.filtradas = [...base].sort((a, b) => {
@@ -509,11 +540,61 @@ export class VentasComponent implements OnInit, OnDestroy {
     return this.productos.find((x) => x.id === id);
   }
 
-  stockDisponible(productoId: number | null): number | null {
+  /** Producto de la lista Armar (escoba/jalador). */
+  esProductoArmable(l: LineaVenta): boolean {
+    const p = this.productoDe(l);
+    return !!p?.usaBaston && !p.esBaston;
+  }
+
+  esSoloCabeza(l: LineaVenta): boolean {
+    return this.esProductoArmable(l) && l.soloCabeza === true;
+  }
+
+  stockDisponible(productoId: number | null, soloCabeza?: boolean | null): number | null {
     if (productoId == null) return null;
     const p = this.productoPorId(productoId);
     if (!p) return null;
+    if (p.usaBaston && !p.esBaston) {
+      const stock = Number(p.stockActual) || 0;
+      const pend = Number(p.pendienteArmar) || 0;
+      // Solo cabeza: sueltas + armadas (se desarman solas y el bastón vuelve al inventario).
+      if (soloCabeza === true) return Math.max(0, stock);
+      const armado = p.stockArmado != null ? Number(p.stockArmado) : NaN;
+      if (Number.isFinite(armado)) return Math.max(0, armado);
+      return Math.max(0, stock - pend);
+    }
     return Number(p.stockActual) || 0;
+  }
+
+  /** Detalle sueltas / armadas para la pista de stock. */
+  detalleStockCabeza(l: LineaVenta): string | null {
+    if (!this.esSoloCabeza(l) || l.productoId == null) return null;
+    const p = this.productoPorId(l.productoId);
+    if (!p) return null;
+    const sueltas = Math.max(0, Number(p.pendienteArmar) || 0);
+    const armado =
+      p.stockArmado != null
+        ? Math.max(0, Number(p.stockArmado) || 0)
+        : Math.max(0, (Number(p.stockActual) || 0) - sueltas);
+    if (sueltas <= 0 && armado <= 0) return null;
+    const bits: string[] = [];
+    if (sueltas > 0) bits.push(`${sueltas} suelta${sueltas === 1 ? '' : 's'}`);
+    if (armado > 0) bits.push(`${armado} armada${armado === 1 ? '' : 's'} → se desarman`);
+    return bits.join(' · ');
+  }
+
+  tituloStockLinea(l: LineaVenta): string {
+    const n = this.stockDisponibleLinea(l);
+    if (n == null) return '';
+    const uni = l.modo === 'PESOS' ? this.unidadFisicaDe(l) : this.unidadDe(l);
+    const modo = this.esSoloCabeza(l) ? 'cabeza' : this.esProductoArmable(l) ? 'armado' : '';
+    const base = `Disponible: ${n} ${uni}${modo ? ' (' + modo + ')' : ''}`.trim();
+    const det = this.detalleStockCabeza(l);
+    return det ? `${base}. ${det}` : base;
+  }
+
+  stockDisponibleLinea(l: LineaVenta): number | null {
+    return this.stockDisponible(l.productoId, this.esSoloCabeza(l) ? true : false);
   }
 
   /**
@@ -530,20 +611,56 @@ export class VentasComponent implements OnInit, OnDestroy {
     return cant;
   }
 
-  unidadesPedidasOtros(productoId: number, exceptoIndex: number): number {
+  /** Otras líneas del mismo producto (cualquier modo). */
+  unidadesPedidasOtrosMismoProducto(productoId: number, exceptoIndex: number): number {
     return this.lineas.reduce((s, l, i) => {
       if (i === exceptoIndex || l.productoId !== productoId) return s;
       return s + this.unidadesPedidas(l);
     }, 0);
   }
 
+  /** Otras líneas armadas del mismo producto (no solo cabeza). */
+  unidadesPedidasOtrosArmado(productoId: number, exceptoIndex: number): number {
+    return this.lineas.reduce((s, l, i) => {
+      if (i === exceptoIndex || l.productoId !== productoId) return s;
+      if (this.esSoloCabeza(l)) return s;
+      return s + this.unidadesPedidas(l);
+    }, 0);
+  }
+
+  /** Otras líneas solo-cabeza; el exceso sobre sueltas consume armados. */
+  unidadesDesarmeOtros(productoId: number, exceptoIndex: number): number {
+    const p = this.productoPorId(productoId);
+    const sueltas = Math.max(0, Number(p?.pendienteArmar) || 0);
+    const cabezasOtros = this.lineas.reduce((s, l, i) => {
+      if (i === exceptoIndex || l.productoId !== productoId) return s;
+      if (!this.esSoloCabeza(l)) return s;
+      return s + this.unidadesPedidas(l);
+    }, 0);
+    return Math.max(0, cabezasOtros - sueltas);
+  }
+
   excedeStock(l: LineaVenta, index: number): boolean {
     if (l.productoId == null) return false;
-    const stock = this.stockDisponible(l.productoId);
-    if (stock == null) return false;
     const pedidas = this.unidadesPedidas(l);
     if (pedidas <= 0) return false;
-    return pedidas + this.unidadesPedidasOtros(l.productoId, index) > stock + 1e-9;
+    if (this.esSoloCabeza(l)) {
+      const stock = this.stockDisponible(l.productoId, true);
+      if (stock == null) return false;
+      // Cabeza + armado del ticket compiten por el mismo stock físico.
+      return pedidas + this.unidadesPedidasOtrosMismoProducto(l.productoId, index) > stock + 1e-9;
+    }
+    if (this.esProductoArmable(l)) {
+      const stock = this.stockDisponible(l.productoId, false);
+      if (stock == null) return false;
+      const otros =
+        this.unidadesPedidasOtrosArmado(l.productoId, index) +
+        this.unidadesDesarmeOtros(l.productoId, index);
+      return pedidas + otros > stock + 1e-9;
+    }
+    const stock = this.stockDisponible(l.productoId, false);
+    if (stock == null) return false;
+    return pedidas + this.unidadesPedidasOtrosMismoProducto(l.productoId, index) > stock + 1e-9;
   }
 
   get hayExcesoStock(): boolean {
@@ -553,7 +670,45 @@ export class VentasComponent implements OnInit, OnDestroy {
   avisoStock(l: LineaVenta, _index: number): string | null {
     if (!this.excedeStock(l, _index)) return null;
     const nombre = this.productoDe(l)?.nombre || 'este producto';
+    if (this.esSoloCabeza(l)) {
+      return `No hay suficientes cabezas de ${nombre} (sueltas ni armadas).`;
+    }
+    if (this.esProductoArmable(l)) {
+      return `No hay suficientes ${nombre} armados. Arma o vende solo la cabeza.`;
+    }
     return `No tienes suficiente ${nombre}.`;
+  }
+
+  /** Min/máx según armado o solo cabeza. */
+  rangoPrecio(l: LineaVenta): { min: number; max: number } | null {
+    const p = this.productoDe(l);
+    if (!p) return null;
+    if (this.esSoloCabeza(l)) {
+      const min = Number(p.precioMinimoCabeza) || 0;
+      const max = Number(p.precioMaximoCabeza) || 0;
+      if (min <= 0 && max <= 0) return null;
+      return { min, max };
+    }
+    const min = Number(p.precioMinimoSugerido) || 0;
+    const max = Number(p.precioMaximoSugerido) || 0;
+    if (min <= 0 && max <= 0) return null;
+    return { min, max };
+  }
+
+  pistaRangoPrecio(l: LineaVenta): string | null {
+    const r = this.rangoPrecio(l);
+    if (!r) return null;
+    const etiqueta = this.esSoloCabeza(l) ? 'Cabeza' : this.esProductoArmable(l) ? 'Armado' : 'Sugerido';
+    return `${etiqueta} $${this.fmtMoney(r.min)} – $${this.fmtMoney(r.max)}`;
+  }
+
+  /** Placeholder corto del input precio (solo cabeza): min–máx del inventario. */
+  pistaPrecioCabeza(l: LineaVenta): string {
+    const r = this.rangoPrecio(l);
+    if (!r || (r.min <= 0 && r.max <= 0)) return '0';
+    const min = this.fmtCobro(r.min);
+    const max = this.fmtCobro(r.max);
+    return min === max ? min : `${min}–${max}`;
   }
 
   /** Productos con fórmula de preparación. */
@@ -608,12 +763,17 @@ export class VentasComponent implements OnInit, OnDestroy {
     return v.tipoVenta === 'MUESTRA' || v.tipoVenta === 'CASA';
   }
 
+  /** Solo ventas nacidas al entregar un pedido a domicilio. */
+  esVentaDomicilio(v: Venta): boolean {
+    return v.domicilio === true;
+  }
+
   permitePrecioManual(l: LineaVenta): boolean {
-    return l.modo === 'MAYOREO';
+    return l.modo === 'MAYOREO' || this.esSoloCabeza(l);
   }
 
   muestraPrecioLista(l: LineaVenta): boolean {
-    return l.modo === 'MENUDEO';
+    return l.modo === 'MENUDEO' && !this.esSoloCabeza(l);
   }
 
   tienePrecioManual(l: LineaVenta): boolean {
@@ -621,13 +781,24 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   precioLista(l: LineaVenta): number {
+    if (this.esSoloCabeza(l)) {
+      if (this.tienePrecioManual(l)) return Number(l.precioManual);
+      const r = this.rangoPrecio(l);
+      if (r && r.min > 0) return r.min;
+      return 0;
+    }
     const p = this.productoDe(l);
     return p ? Number(p.precioVentaHoy) || 0 : 0;
   }
 
   precioCompraDe(l: LineaVenta): number {
     const p = this.productoDe(l);
-    return p ? Number(p.precioCompra) || 0 : 0;
+    if (!p) return 0;
+    if (this.esSoloCabeza(l)) {
+      const cabeza = Number(p.precioCompraCabeza);
+      if (Number.isFinite(cabeza) && cabeza > 0) return cabeza;
+    }
+    return Number(p.precioCompra) || 0;
   }
 
   /** Costo de mercancía (cant × compra) para muestra/casa. */
@@ -644,10 +815,17 @@ export class VentasComponent implements OnInit, OnDestroy {
     if (v.tipoVenta !== 'MUESTRA' && v.tipoVenta !== 'CASA') return null;
     const p = this.productoPorId(v.productoId);
     if (!p) return null;
-    const compra = Number(p.precioCompra) || 0;
+    const compra =
+      v.soloCabeza && Number(p.precioCompraCabeza) > 0
+        ? Number(p.precioCompraCabeza)
+        : Number(p.precioCompra) || 0;
     const cant = Number(v.cantidad) || 0;
     if (compra <= 0 || cant <= 0) return null;
     return Math.round(cant * compra * 100) / 100;
+  }
+
+  esVentaSoloCabeza(v: Venta): boolean {
+    return v.soloCabeza === true;
   }
 
   /** Cobro al cliente: solo enteros o .50 (13.10→13.50, 13.80→14). */
@@ -680,6 +858,10 @@ export class VentasComponent implements OnInit, OnDestroy {
     }
 
     if (l.productoId == null) return null;
+    if (this.esSoloCabeza(l)) {
+      if (!this.tienePrecioManual(l)) return null;
+      return this.pesoCobro(Number(l.precioManual) * cant);
+    }
     const unit = this.precioLista(l);
     return unit > 0 ? this.pesoCobro(unit * cant) : null;
   }
@@ -812,11 +994,16 @@ export class VentasComponent implements OnInit, OnDestroy {
       precioManual: this.formEdit.precioManual,
       total: this.formEdit.total,
       pagoTarjeta: this.formEdit.pagoTarjeta,
+      soloCabeza: this.formEdit.soloCabeza,
     };
   }
 
   totalParaGuardar(l: LineaVenta): number | null {
     const tipo = this.tipoVentaEfectivo(l);
+    if (this.esSoloCabeza(l) && !this.esSinCobro(l)) {
+      const t = this.totalEstimado(l);
+      return t != null ? t : null;
+    }
     if (tipo === 'LITROS' || tipo === 'PIEZA') return null;
     if (this.tienePrecioManual(l)) {
       const t = this.totalEstimado(l);
@@ -826,6 +1013,38 @@ export class VentasComponent implements OnInit, OnDestroy {
       return this.pesoCobro(Number(l.total));
     }
     return null;
+  }
+
+  /** Alterna Armado / Solo cabeza en productos de la lista Armar. */
+  setSoloCabeza(l: LineaVenta, soloCabeza: boolean): void {
+    if (!this.esProductoArmable(l)) return;
+    l.soloCabeza = soloCabeza;
+    if (!soloCabeza) {
+      // Menudeo armado usa precio de lista; limpia manual salvo mayoreo.
+      if (l.modo !== 'MAYOREO') l.precioManual = null;
+    }
+    this.programarBorrador();
+  }
+
+  setSoloCabezaEdit(soloCabeza: boolean): void {
+    if (!this.esProductoArmable(this.lineaEdit)) return;
+    this.formEdit.soloCabeza = soloCabeza;
+    if (!soloCabeza && this.formEdit.modo !== 'MAYOREO') {
+      this.formEdit.precioManual = null;
+    }
+  }
+
+  /** Al elegir producto: default Armado si hay stock armado; si no, Solo cabeza. */
+  private sincronizarModoArmado(l: LineaVenta): void {
+    if (!this.esProductoArmable(l)) {
+      l.soloCabeza = null;
+      return;
+    }
+    if (l.soloCabeza == null) {
+      const armado = this.stockDisponible(l.productoId, false) || 0;
+      const cabezas = this.stockDisponible(l.productoId, true) || 0;
+      l.soloCabeza = armado <= 0 && cabezas > 0;
+    }
   }
 
   cargar(): void {
@@ -1067,6 +1286,7 @@ export class VentasComponent implements OnInit, OnDestroy {
       precioManual: null,
       total: null,
       pagoTarjeta: false,
+      soloCabeza: null,
     };
   }
 
@@ -1084,14 +1304,20 @@ export class VentasComponent implements OnInit, OnDestroy {
     const total = Number(v.total);
     const precioManual =
       modo === 'MAYOREO' && cant > 0 && total > 0 ? Math.round((total / cant) * 100) / 100 : null;
+    const soloCabeza = !!v.soloCabeza;
+    const precioCabeza =
+      soloCabeza && modo !== 'MAYOREO' && cant > 0 && total > 0
+        ? Math.round((total / cant) * 100) / 100
+        : null;
     this.formEdit = {
       fecha: v.fecha,
       productoId: v.productoId,
       modo,
       cantidad: cant,
-      precioManual,
+      precioManual: precioManual ?? precioCabeza,
       total: modo === 'MAYOREO' ? total : null,
       pagoTarjeta: !!v.pagoTarjeta,
+      soloCabeza,
     };
     this.scrollAEdicion(v.id);
   }
@@ -1171,7 +1397,12 @@ export class VentasComponent implements OnInit, OnDestroy {
       precioManual: this.formEdit.precioManual,
       total: this.formEdit.total,
       pagoTarjeta: this.formEdit.pagoTarjeta,
+      soloCabeza: this.formEdit.soloCabeza,
     };
+    if (this.esSoloCabeza(linea) && !this.esSinCobro(linea) && !this.tienePrecioManual(linea)) {
+      this.errorEdit = 'Indica el precio de la cabeza';
+      return;
+    }
     this.guardandoEdit = true;
     this.api
       .actualizarVenta(this.editandoId, {
@@ -1181,6 +1412,7 @@ export class VentasComponent implements OnInit, OnDestroy {
         cantidad: cant,
         total: this.totalParaGuardar(linea),
         pagoTarjeta: this.formEdit.pagoTarjeta && !this.esSinCobro(linea),
+        soloCabeza: this.esSoloCabeza(linea),
       })
       .subscribe({
         next: () => {
@@ -1274,6 +1506,10 @@ export class VentasComponent implements OnInit, OnDestroy {
           return;
         }
       }
+      if (this.esSoloCabeza(l) && !this.esSinCobro(l) && !this.tienePrecioManual(l)) {
+        this.error = 'En solo cabeza indica el precio cobrado';
+        return;
+      }
     }
 
     const exceso = this.lineas.findIndex((l, i) => this.excedeStock(l, i) && this.tieneDatos(l));
@@ -1301,6 +1537,7 @@ export class VentasComponent implements OnInit, OnDestroy {
           cantidad: Number(l.cantidad),
           total: this.totalParaGuardar(l),
           pagoTarjeta: l.pagoTarjeta && !this.esSinCobro(l),
+          soloCabeza: this.esSoloCabeza(l),
         })),
       })
       .subscribe({
@@ -1430,6 +1667,8 @@ export class VentasComponent implements OnInit, OnDestroy {
     if (l.modo !== 'MENUDEO') {
       extras.push(this.modos.find((m) => m.value === l.modo)?.label || l.modo);
     }
+    if (this.esSoloCabeza(l)) extras.push('solo cabeza');
+    else if (this.esProductoArmable(l)) extras.push('armado');
     if (l.pagoTarjeta && !this.esSinCobro(l)) extras.push('tarjeta');
     const tot = this.totalEstimado(l);
     const money = this.esSinCobro(l) ? 'sin cobro' : tot != null ? `$${this.fmtMoney(tot)}` : '';
@@ -1460,6 +1699,7 @@ export class VentasComponent implements OnInit, OnDestroy {
       precioManual: null,
       total: null,
       pagoTarjeta: false,
+      soloCabeza: null,
     };
   }
 
@@ -1468,6 +1708,7 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   onLineaCambio(l: LineaVenta): void {
+    this.sincronizarModoArmado(l);
     this.sugerirTotalMayoreo(l);
     this.programarBorrador();
   }
@@ -1485,14 +1726,17 @@ export class VentasComponent implements OnInit, OnDestroy {
     const draft: DraftVentas = {
       fecha: this.fecha,
       nextKey: this.nextKey,
-      lineas: this.lineas.map(({ modo, productoId, cantidad, precioManual, total, pagoTarjeta }) => ({
-        modo,
-        productoId,
-        cantidad,
-        precioManual,
-        total,
-        pagoTarjeta,
-      })),
+      lineas: this.lineas.map(
+        ({ modo, productoId, cantidad, precioManual, total, pagoTarjeta, soloCabeza }) => ({
+          modo,
+          productoId,
+          cantidad,
+          precioManual,
+          total,
+          pagoTarjeta,
+          soloCabeza,
+        })
+      ),
     };
     this.drafts.save(VentasComponent.DRAFT, draft);
   }
@@ -1510,7 +1754,9 @@ export class VentasComponent implements OnInit, OnDestroy {
       precioManual: l.precioManual ?? null,
       total: l.total ?? null,
       pagoTarjeta: !!l.pagoTarjeta,
+      soloCabeza: l.soloCabeza ?? null,
     }));
+    for (const l of this.lineas) this.sincronizarModoArmado(l);
     this.lineaModoKey = this.lineas[0]?.key ?? null;
     return this.hayBorradorUtil();
   }

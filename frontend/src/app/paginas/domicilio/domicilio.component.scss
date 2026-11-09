@@ -1,11 +1,10 @@
-/* Igual que Ventas: título + resumen sticky; dock de modos debajo del head. */
+/* Igual que Ventas: sticky (fondo vía styles.scss — sin franja gris). */
 .dom-fijo {
   position: sticky;
   top: 0;
   z-index: 16;
   margin: -0.7rem -1rem 0.75rem;
   padding: 0.7rem 1rem 0.65rem;
-  background: var(--bg, #f4f7f5);
   isolation: isolate;
   box-sizing: border-box;
 }
@@ -18,7 +17,6 @@
   right: 0;
   bottom: 100%;
   height: 50vh;
-  background: var(--bg, #f4f7f5);
   pointer-events: none;
 }
 
@@ -27,7 +25,7 @@
 }
 
 .dom-fijo .corte-aviso {
-  margin-top: 0;
+  margin: 0 0 0.65rem;
 }
 
 .captura-resumen {
@@ -75,7 +73,10 @@
 
 .fecha-field {
   margin: 0;
-  min-width: 9.5rem;
+  flex: 0 0 auto;
+  width: 11.5rem;
+  max-width: 100%;
+  min-width: 0;
   order: 1;
 }
 
@@ -413,6 +414,116 @@
   opacity: 0.92;
 }
 
+.cortes-panel {
+  h3 {
+    margin: 0;
+  }
+}
+
+.cortes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.cortes-toolbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.cortes-toolbar .btn-mini {
+  min-height: 1.85rem;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.78rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cortes-toolbar .btn-mini.ghost {
+  background: transparent;
+}
+
+.cortes-toolbar .btn-mini.ghost:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  color: var(--text);
+  box-shadow: none;
+  transform: none;
+}
+
+.cortes-rango {
+  margin: 0 0 0.35rem;
+  font-size: 0.88rem;
+}
+
+.hint-corte {
+  margin: 0 0 0.65rem;
+  font-size: 0.82rem;
+  color: var(--muted, #6b7f72);
+}
+
+.periodos-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  margin: 0 0 0.55rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.periodo-chip {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.periodo-chip:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: var(--accent-soft);
+}
+
+.periodo-chip.activo {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.cortes-resumen {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.65rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta-fechas {
+  margin: 0 0 0.55rem;
+  font-size: 0.82rem;
+}
+
+.hint-fecha-venta {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+}
+
 @media (max-width: 899px) and (min-width: 768px) {
   .tot-chip {
     margin-left: 0;
@@ -635,7 +746,8 @@
   }
 
   .dom-fijo .fecha-field {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
+    width: min(11.5rem, 100%);
     min-width: 0;
     order: unset;
   }
