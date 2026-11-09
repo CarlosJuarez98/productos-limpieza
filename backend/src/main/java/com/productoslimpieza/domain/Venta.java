@@ -42,6 +42,24 @@ public class Venta extends TenantEntity {
   @Column(name = "folio")
   private Long folio;
 
+  /** Venta creada al entregar un pedido a domicilio (no ventas normales de mostrador). */
+  @Column(name = "domicilio", nullable = false)
+  private boolean domicilio = false;
+
+  /**
+   * Producto con bastón: true = solo la cabeza (sin bastón); false = unidad armada (cabeza +
+   * bastón).
+   */
+  @Column(name = "solo_cabeza", nullable = false)
+  private boolean soloCabeza = false;
+
+  /**
+   * De una venta solo-cabeza: cuántas unidades se desarmaron (armado → cabeza + bastón
+   * devuelto). El resto salió de {@code pendienteArmar}. Nullable por Oracle (tabla con datos).
+   */
+  @Column(name = "desarmados", precision = 14, scale = 4)
+  private BigDecimal desarmados = BigDecimal.ZERO;
+
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
   public LocalDate getFecha() { return fecha; }
@@ -58,4 +76,12 @@ public class Venta extends TenantEntity {
   public void setPagoTarjeta(boolean pagoTarjeta) { this.pagoTarjeta = pagoTarjeta; }
   public Long getFolio() { return folio; }
   public void setFolio(Long folio) { this.folio = folio; }
+  public boolean isDomicilio() { return domicilio; }
+  public void setDomicilio(boolean domicilio) { this.domicilio = domicilio; }
+  public boolean isSoloCabeza() { return soloCabeza; }
+  public void setSoloCabeza(boolean soloCabeza) { this.soloCabeza = soloCabeza; }
+  public BigDecimal getDesarmados() { return desarmados; }
+  public void setDesarmados(BigDecimal desarmados) {
+    this.desarmados = desarmados != null ? desarmados : BigDecimal.ZERO;
+  }
 }

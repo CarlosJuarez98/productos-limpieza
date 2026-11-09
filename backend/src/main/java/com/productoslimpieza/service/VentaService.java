@@ -1,10 +1,13 @@
 package com.productoslimpieza.service;
 
+import com.productoslimpieza.domain.AjusteInventario;
 import com.productoslimpieza.domain.CajaConfig;
 import com.productoslimpieza.domain.Producto;
 import com.productoslimpieza.domain.TipoVenta;
 import com.productoslimpieza.domain.Venta;
+import com.productoslimpieza.repo.AjusteInventarioRepository;
 import com.productoslimpieza.repo.CajaConfigRepository;
+import com.productoslimpieza.repo.PedidoDomicilioRepository;
 import com.productoslimpieza.repo.ProductoRepository;
 import com.productoslimpieza.repo.VentaRepository;
 import com.productoslimpieza.tenant.TenantContext;
@@ -18,6 +21,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,18 +39,27 @@ public class VentaService {
 
   private final VentaRepository ventaRepo;
   private final ProductoRepository productoRepo;
+  private final PedidoDomicilioRepository pedidoDomicilioRepo;
   private final PrecioService precioService;
   private final CajaConfigRepository cajaConfigRepo;
+  private final InventarioService inventarioService;
+  private final AjusteInventarioRepository ajusteRepo;
 
   public VentaService(
       VentaRepository ventaRepo,
       ProductoRepository productoRepo,
+      PedidoDomicilioRepository pedidoDomicilioRepo,
       PrecioService precioService,
-      CajaConfigRepository cajaConfigRepo) {
+      CajaConfigRepository cajaConfigRepo,
+      InventarioService inventarioService,
+      AjusteInventarioRepository ajusteRepo) {
     this.ventaRepo = ventaRepo;
     this.productoRepo = productoRepo;
+    this.pedidoDomicilioRepo = pedidoDomicilioRepo;
     this.precioService = precioService;
     this.cajaConfigRepo = cajaConfigRepo;
+    this.inventarioService = inventarioService;
+    this.ajusteRepo = ajusteRepo;
   }
 
   @Transactional
@@ -55,12 +68,22 @@ public class VentaService {
     List<Venta> ventas = (desde != null && hasta != null)
         ? ventaRepo.findByFechaBetweenOrderByFechaDescIdDesc(desde, hasta)
         : ventaRepo.findAllByOrderByFechaDescIdDesc();
-    return ventas.stream().map(this::toDto).toList();
+    Set<Long> idsDom = idsVentasDomicilio();
+    return ventas.stream().map(v -> toDto(v, idsDom)).toList();
   }
 
   @Transactional(readOnly = true)
   public List<VentaDto> listarPorTipo(TipoVenta tipo) {
-    return ventaRepo.findByTipoVentaOrderByFechaDescIdDesc(tipo).stream().map(this::toDto).toList();
+    Set<Long> idsDom = idsVentasDomicilio();
+    return ventaRepo.findByTipoVentaOrderByFechaDescIdDesc(tipo).stream()
+        .map(v -> toDto(v, idsDom))
+        .toList();
+  }
+
+  /** Solo ventas ligadas a un pedido a domicilio (no las de mostrador). */
+  private Set<Long> idsVentasDomicilio() {
+    List<Long> ids = pedidoDomicilioRepo.findAllVentaIdsLigadas();
+    return ids == null || ids.isEmpty() ? Set.of() : new HashSet<>(ids);
   }
 
   @Transactional
@@ -68,16 +91,40 @@ public class VentaService {
     Venta v = new Venta();
     aplicar(v, req);
     v.setFolio(siguienteFolioDelDia(req.fecha()));
-    return toDto(ventaRepo.save(v));
+    Venta guardada = ventaRepo.save(v);
+    aplicarInventarioSoloCabeza(guardada, true);
+    return toDto(guardada);
   }
 
   /** Una sola transacción / round-trip HTTP para muchas filas (ticket). */
   @Transactional
   public List<VentaDto> crearLote(VentasLoteRequest req) {
+    return crearLote(req, false, false);
+  }
+
+  /**
+   * Lote de ventas. Si {@code permitirFechaCerrada}, solo exige fecha no futura (domicilio:
+   * la venta queda con la fecha en que se levantó el pedido, aunque ya haya habido corte).
+   */
+  @Transactional
+  public List<VentaDto> crearLote(VentasLoteRequest req, boolean permitirFechaCerrada) {
+    return crearLote(req, permitirFechaCerrada, false);
+  }
+
+  /**
+   * @param domicilio marca las líneas como venta de entrega a domicilio (distintivo en listado).
+   */
+  @Transactional
+  public List<VentaDto> crearLote(
+      VentasLoteRequest req, boolean permitirFechaCerrada, boolean domicilio) {
     if (req.lineas() == null || req.lineas().isEmpty()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Agrega al menos una venta");
     }
-    validarFechaPermitida(req.fecha());
+    if (permitirFechaCerrada) {
+      validarFechaNoFutura(req.fecha());
+    } else {
+      validarFechaPermitida(req.fecha());
+    }
 
     Set<Long> ids =
         req.lineas().stream()
@@ -93,14 +140,18 @@ public class VentaService {
 
     Map<Long, BigDecimal> preciosCache = new HashMap<>();
     Long folio = siguienteFolioDelDia(req.fecha());
-    List<Venta> aGuardar = new ArrayList<>(req.lineas().size());
+    // Una por una: stock/pendiente se actualizan y la siguiente línea ve el inventario real.
+    List<Venta> guardadas = new ArrayList<>(req.lineas().size());
     for (VentaLineaLoteRequest linea : req.lineas()) {
       Venta v = new Venta();
       aplicarLote(v, req.fecha(), linea, productos, preciosCache);
       v.setFolio(folio);
-      aGuardar.add(v);
+      v.setDomicilio(domicilio);
+      Venta guardada = ventaRepo.save(v);
+      aplicarInventarioSoloCabeza(guardada, true);
+      guardadas.add(guardada);
     }
-    return ventaRepo.saveAll(aGuardar).stream().map(this::toDto).toList();
+    return guardadas.stream().map(this::toDto).toList();
   }
 
   @Transactional(readOnly = true)
@@ -109,8 +160,11 @@ public class VentaService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Folio inválido");
     }
     LocalDate dia = fecha != null ? fecha : LocalDate.now(ZONA);
+    Set<Long> idsDom = idsVentasDomicilio();
     List<VentaDto> list =
-        ventaRepo.findByFolioAndFechaOrderByIdAsc(folio, dia).stream().map(this::toDto).toList();
+        ventaRepo.findByFolioAndFechaOrderByIdAsc(folio, dia).stream()
+            .map(v -> toDto(v, idsDom))
+            .toList();
     if (list.isEmpty()) {
       throw new ResponseStatusException(
           HttpStatus.NOT_FOUND, "No hay ventas con folio " + folio + " del " + dia);
@@ -151,16 +205,21 @@ public class VentaService {
   public VentaDto actualizar(Long id, VentaRequest req) {
     Venta v = ventaRepo.findById(id)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venta no encontrada"));
+    aplicarInventarioSoloCabeza(v, false);
     aplicar(v, req);
-    return toDto(ventaRepo.save(v));
+    Venta guardada = ventaRepo.save(v);
+    aplicarInventarioSoloCabeza(guardada, true);
+    return toDto(guardada);
   }
 
   @Transactional
   public void eliminar(Long id) {
-    if (!ventaRepo.existsById(id)) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Venta no encontrada");
-    }
-    ventaRepo.deleteById(id);
+    Venta v =
+        ventaRepo
+            .findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venta no encontrada"));
+    aplicarInventarioSoloCabeza(v, false);
+    ventaRepo.delete(v);
   }
 
   private void aplicar(Venta v, VentaRequest req) {
@@ -171,7 +230,12 @@ public class VentaService {
         v,
         req.fecha(),
         new VentaLineaLoteRequest(
-            req.productoId(), req.tipoVenta(), req.cantidad(), req.total(), req.pagoTarjeta()),
+            req.productoId(),
+            req.tipoVenta(),
+            req.cantidad(),
+            req.total(),
+            req.pagoTarjeta(),
+            req.soloCabeza()),
         productos,
         preciosCache);
   }
@@ -202,13 +266,138 @@ public class VentaService {
             HttpStatus.BAD_REQUEST, "El producto está dado de baja del inventario");
       }
     }
+    // Al editar, esta venta aún resta en stockActual: hay que acreditarla.
+    BigDecimal creditoStock =
+        v.getId() != null && v.getCantidad() != null ? v.getCantidad() : BigDecimal.ZERO;
+    Long creditoProdId =
+        v.getId() != null && v.getProducto() != null ? v.getProducto().getId() : null;
+
+    boolean soloCabeza = Boolean.TRUE.equals(req.soloCabeza()) && producto != null && producto.isUsaBaston();
+    BigDecimal desarmados = BigDecimal.ZERO;
+    if (soloCabeza && producto != null) {
+      // Recargar pendiente fresco (líneas previas del lote ya pudieron tocarlo).
+      Producto fresco =
+          productoRepo.findById(producto.getId()).orElse(producto);
+      productos.put(fresco.getId(), fresco);
+      producto = fresco;
+      BigDecimal cant = req.cantidad() != null ? req.cantidad() : BigDecimal.ZERO;
+      BigDecimal stock = inventarioService.stockActual(producto);
+      if (creditoProdId != null && creditoProdId.equals(producto.getId())) {
+        stock = stock.add(creditoStock);
+      }
+      BigDecimal pend =
+          producto.getPendienteArmar() != null ? producto.getPendienteArmar() : BigDecimal.ZERO;
+      if (pend.compareTo(BigDecimal.ZERO) < 0) {
+        pend = BigDecimal.ZERO;
+      }
+      if (cant.compareTo(stock) > 0) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Solo hay "
+                + stock.stripTrailingZeros().toPlainString()
+                + " cabezas de «"
+                + producto.getNombre()
+                + "» (sueltas + armadas)");
+      }
+      // Primero cabezas sueltas; el resto se desarma de las armadas.
+      BigDecimal desdePend = cant.min(pend);
+      desarmados = cant.subtract(desdePend).max(BigDecimal.ZERO);
+    }
     v.setFecha(fecha);
     v.setProducto(producto);
     v.setTipoVenta(tipo);
     v.setCantidad(req.cantidad());
-    v.setTotal(calcularTotal(tipo, req.cantidad(), producto, fecha, req.total(), preciosCache));
+    // Solo cabeza: el total lo define el cobro unitario (no el menudeo armado).
+    BigDecimal total =
+        soloCabeza && !tipo.totalEsCero()
+            ? calcularTotalSoloCabeza(req.cantidad(), req.total())
+            : calcularTotal(tipo, req.cantidad(), producto, fecha, req.total(), preciosCache);
+    v.setTotal(total);
     boolean tarjeta = Boolean.TRUE.equals(req.pagoTarjeta()) && !tipo.totalEsCero();
     v.setPagoTarjeta(tarjeta);
+    v.setSoloCabeza(soloCabeza);
+    v.setDesarmados(soloCabeza ? desarmados : BigDecimal.ZERO);
+  }
+
+  /** Total de línea cobrado por cabezas (el cliente envía cantidad × precio unitario). */
+  private BigDecimal calcularTotalSoloCabeza(BigDecimal ignoredCantidad, BigDecimal totalManual) {
+    if (totalManual == null || totalManual.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Indica el precio cobrado por la cabeza");
+    }
+    return pesoCobroCliente(totalManual);
+  }
+
+  /**
+   * Solo cabeza: baja {@code pendienteArmar} de las sueltas; si faltan, desarma unidades
+   * armadas (devuelve bastones al inventario). Al revertir, hace lo inverso.
+   */
+  private void aplicarInventarioSoloCabeza(Venta v, boolean descontar) {
+    if (v == null || !v.isSoloCabeza() || v.getProducto() == null || v.getCantidad() == null) {
+      return;
+    }
+    Producto p = v.getProducto();
+    if (!p.isUsaBaston()) {
+      return;
+    }
+    Producto managed = productoRepo.findById(p.getId()).orElse(p);
+    BigDecimal cant = v.getCantidad();
+    BigDecimal desarmados =
+        v.getDesarmados() != null ? v.getDesarmados() : BigDecimal.ZERO;
+    if (desarmados.compareTo(BigDecimal.ZERO) < 0) {
+      desarmados = BigDecimal.ZERO;
+    }
+    if (desarmados.compareTo(cant) > 0) {
+      desarmados = cant;
+    }
+    BigDecimal desdePend = cant.subtract(desarmados).max(BigDecimal.ZERO);
+
+    BigDecimal pend =
+        managed.getPendienteArmar() != null ? managed.getPendienteArmar() : BigDecimal.ZERO;
+    BigDecimal nuevoPend =
+        descontar ? pend.subtract(desdePend) : pend.add(desdePend);
+    if (nuevoPend.compareTo(BigDecimal.ZERO) < 0) {
+      nuevoPend = BigDecimal.ZERO;
+    }
+    managed.setPendienteArmar(nuevoPend);
+    productoRepo.save(managed);
+
+    if (desarmados.compareTo(BigDecimal.ZERO) > 0) {
+      ajustarBastonesPorDesarme(managed, desarmados, descontar, v);
+    }
+  }
+
+  /** Al desarmar: +bastones. Al revertir la venta: −bastones. */
+  private void ajustarBastonesPorDesarme(
+      Producto producto, BigDecimal unidades, boolean desarmar, Venta venta) {
+    Producto baston = inventarioService.resolverBaston(producto);
+    BigDecimal porUnidad = InventarioService.bastonesPorUnidad(producto);
+    BigDecimal bastones = unidades.multiply(porUnidad).setScale(2, RoundingMode.HALF_UP);
+    if (bastones.compareTo(BigDecimal.ZERO) <= 0) {
+      return;
+    }
+    if (!desarmar) {
+      BigDecimal stockB = inventarioService.stockActual(baston);
+      if (bastones.compareTo(stockB) > 0) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "No se puede revertir: faltan bastones para volver a armar («"
+                + baston.getNombre()
+                + "» hay "
+                + stockB.stripTrailingZeros().toPlainString()
+                + ")");
+      }
+    }
+    AjusteInventario ajuste = new AjusteInventario();
+    ajuste.setFecha(venta.getFecha() != null ? venta.getFecha() : LocalDate.now(ZONA));
+    ajuste.setProducto(baston);
+    ajuste.setCantidad(desarmar ? bastones : bastones.negate());
+    String cantTxt = unidades.stripTrailingZeros().toPlainString();
+    ajuste.setMotivo(
+        desarmar
+            ? "Desarmar «" + producto.getNombre() + "» × " + cantTxt + " (venta solo cabeza)"
+            : "Revertir desarmar «" + producto.getNombre() + "» × " + cantTxt);
+    ajusteRepo.save(ajuste);
   }
 
   public BigDecimal calcularTotal(
@@ -306,15 +495,18 @@ public class VentaService {
     return precioService.precioVigente(producto, fecha);
   }
 
-  private void validarFechaPermitida(LocalDate fecha) {
+  private void validarFechaNoFutura(LocalDate fecha) {
     if (fecha == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fecha requerida");
     }
-    LocalDate hoy = LocalDate.now(ZONA);
-    if (fecha.isAfter(hoy)) {
+    if (fecha.isAfter(LocalDate.now(ZONA))) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "No se pueden registrar ventas con fecha futura");
     }
+  }
+
+  private void validarFechaPermitida(LocalDate fecha) {
+    validarFechaNoFutura(fecha);
     LocalDate inicioPeriodo = cajaConfigRepo.findByTenantId(TenantContext.require())
         .map(CajaConfig::getFechaInicio)
         .orElse(null);
@@ -328,7 +520,16 @@ public class VentaService {
   }
 
   private VentaDto toDto(Venta v) {
+    return toDto(v, null);
+  }
+
+  private VentaDto toDto(Venta v, Set<Long> idsDomicilio) {
     Producto p = v.getProducto();
+    // Chip solo si está ligada a un pedido a domicilio (o flag al entregar).
+    boolean domicilio =
+        idsDomicilio != null
+            ? idsDomicilio.contains(v.getId())
+            : v.isDomicilio();
     return new VentaDto(
         v.getId(),
         v.getFecha(),
@@ -339,7 +540,9 @@ public class VentaService {
         v.getCantidad(),
         v.getTotal(),
         v.isPagoTarjeta(),
-        v.getFolio()
+        v.getFolio(),
+        domicilio,
+        v.isSoloCabeza()
     );
   }
 }

@@ -8,6 +8,7 @@ import {
   ApartadosResumen,
   ArmadoResultado,
   CajaResumen,
+  CuentaDeposito,
   CortePeriodo,
   Entrada,
   InventarioItem,
@@ -255,6 +256,24 @@ export class ApiService {
 
   eliminarMovimientoCaja(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/caja/movimientos/${id}`);
+  }
+
+  cuentasDeposito(soloActivas = false): Observable<CuentaDeposito[]> {
+    let params = new HttpParams();
+    if (soloActivas) params = params.set('soloActivas', 'true');
+    return this.http.get<CuentaDeposito[]>(`${this.base}/cuentas-deposito`, { params });
+  }
+
+  crearCuentaDeposito(body: unknown): Observable<CuentaDeposito> {
+    return this.http.post<CuentaDeposito>(`${this.base}/cuentas-deposito`, body);
+  }
+
+  actualizarCuentaDeposito(id: number, body: unknown): Observable<CuentaDeposito> {
+    return this.http.put<CuentaDeposito>(`${this.base}/cuentas-deposito/${id}`, body);
+  }
+
+  eliminarCuentaDeposito(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/cuentas-deposito/${id}`);
   }
 
   apartados(): Observable<ApartadosResumen> {

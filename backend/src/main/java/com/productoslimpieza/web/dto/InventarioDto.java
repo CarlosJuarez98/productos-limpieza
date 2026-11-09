@@ -30,5 +30,10 @@ public record InventarioDto(
     Long bastonProductoId,
     BigDecimal pendienteArmar,
     /** stockActual − pendienteArmar (lo vendible ya armado). */
-    BigDecimal stockArmado
+    BigDecimal stockArmado,
+    /** Precio de compra solo de la cabeza (sin bastón). */
+    BigDecimal precioCompraCabeza,
+    /** Min/máx sugeridos si se vende solo la cabeza. */
+    BigDecimal precioMinimoCabeza,
+    BigDecimal precioMaximoCabeza
 ) {}

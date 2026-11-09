@@ -224,7 +224,8 @@
 }
 
 /*
- * Punto 2 sticky flush al tope (como Inventario): top negativo = sin hueco gris.
+ * Punto 2 sticky flush al tope (como Inventario): top negativo = sin hueco.
+ * ::before = fondo de página (no franja gris) para tapar filas encima del card.
  */
 .resultados-sticky-shell {
   position: sticky;
@@ -237,6 +238,20 @@
   border-radius: 1.05rem;
   box-shadow: 0 8px 22px rgba(22, 40, 33, 0.06);
   isolation: isolate;
+}
+
+.resultados-sticky-shell::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 50vh;
+  background-color: #f4fbfd;
+  background-image: var(--page-bg-image);
+  background-attachment: fixed;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .resultados-toolbar,

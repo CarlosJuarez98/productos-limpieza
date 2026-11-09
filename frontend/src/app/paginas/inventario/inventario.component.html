@@ -245,10 +245,24 @@
                   </td>
                 }
                 @if (col('minSug')) {
-                  <td class="money col-sugerido col-extra">${{ i.precioMinimoSugerido | number: '1.0-0' }}</td>
+                  <td class="money col-sugerido col-extra">
+                    @if (rangosPrecioArmar(i); as r) {
+                      <span class="sug-principal">${{ r.minArmado | number: '1.0-0' }} <small>armado</small></span>
+                      <span class="sug-desglose">${{ r.minCabeza | number: '1.0-0' }} cabeza</span>
+                    } @else {
+                      ${{ i.precioMinimoSugerido | number: '1.0-0' }}
+                    }
+                  </td>
                 }
                 @if (col('maxSug')) {
-                  <td class="money col-sugerido col-extra">${{ i.precioMaximoSugerido | number: '1.0-0' }}</td>
+                  <td class="money col-sugerido col-extra">
+                    @if (rangosPrecioArmar(i); as r) {
+                      <span class="sug-principal">${{ r.maxArmado | number: '1.0-0' }} <small>armado</small></span>
+                      <span class="sug-desglose">${{ r.maxCabeza | number: '1.0-0' }} cabeza</span>
+                    } @else {
+                      ${{ i.precioMaximoSugerido | number: '1.0-0' }}
+                    }
+                  </td>
                 }
                 @if (col('ganancia')) {
                   <td
@@ -492,13 +506,31 @@
               @if (col('minSug')) {
                 <div>
                   <dt>Mínimo sugerido</dt>
-                  <dd>${{ i.precioMinimoSugerido | number: '1.0-0' }}</dd>
+                  <dd>
+                    @if (rangosPrecioArmar(i); as r) {
+                      <span class="sug-block">
+                        <span>Armado ${{ r.minArmado | number: '1.0-0' }}</span>
+                        <span class="sug-desglose">Cabeza ${{ r.minCabeza | number: '1.0-0' }}</span>
+                      </span>
+                    } @else {
+                      ${{ i.precioMinimoSugerido | number: '1.0-0' }}
+                    }
+                  </dd>
                 </div>
               }
               @if (col('maxSug')) {
                 <div>
                   <dt>Máximo sugerido</dt>
-                  <dd>${{ i.precioMaximoSugerido | number: '1.0-0' }}</dd>
+                  <dd>
+                    @if (rangosPrecioArmar(i); as r) {
+                      <span class="sug-block">
+                        <span>Armado ${{ r.maxArmado | number: '1.0-0' }}</span>
+                        <span class="sug-desglose">Cabeza ${{ r.maxCabeza | number: '1.0-0' }}</span>
+                      </span>
+                    } @else {
+                      ${{ i.precioMaximoSugerido | number: '1.0-0' }}
+                    }
+                  </dd>
                 </div>
               }
               @if (col('ganancia')) {

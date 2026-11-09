@@ -3,8 +3,10 @@ import { VentasComponent } from './paginas/ventas/ventas.component';
 import { EntradasComponent } from './paginas/entradas/entradas.component';
 import { InventarioComponent } from './paginas/inventario/inventario.component';
 import { CajaComponent } from './paginas/caja/caja.component';
+import { CuentasDepositoComponent } from './paginas/cuentas-deposito/cuentas-deposito.component';
 import { ApartadosComponent } from './paginas/apartados/apartados.component';
 import { PreciosComponent } from './paginas/precios/precios.component';
+import { CalcularPreciosComponent } from './paginas/calcular-precios/calcular-precios.component';
 import { ListaPreciosComponent } from './paginas/lista-precios/lista-precios.component';
 import { UsoCasaComponent } from './paginas/uso-casa/uso-casa.component';
 import { TraspasosComponent } from './paginas/traspasos/traspasos.component';
@@ -28,8 +30,10 @@ export const routes: Routes = [
   { path: 'uso-casa', component: UsoCasaComponent, canActivate: [authGuard] },
   { path: 'traspasos', component: TraspasosComponent, canActivate: [authGuard] },
   { path: 'caja', component: CajaComponent, canActivate: [authGuard] },
+  { path: 'cuentas-deposito', component: CuentasDepositoComponent, canActivate: [authGuard] },
   { path: 'apartados', component: ApartadosComponent, canActivate: [authGuard] },
   { path: 'inversion', component: InversionComponent, canActivate: [authGuard] },
   { path: 'precios', component: PreciosComponent, canActivate: [authGuard] },
+  { path: 'calcular-precios', component: CalcularPreciosComponent, canActivate: [authGuard] },
   { path: 'lista-precios', component: ListaPreciosComponent, canActivate: [authGuard] },
 ];

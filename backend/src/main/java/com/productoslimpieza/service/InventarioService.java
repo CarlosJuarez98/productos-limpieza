@@ -511,6 +511,21 @@ public class InventarioService {
 
     // Fuera de lista Armar no hay «sin armar» (aunque quede basura en BD).
     BigDecimal pend = p.isUsaBaston() ? nz(p.getPendienteArmar()) : BigDecimal.ZERO;
+    BigDecimal stockArmado =
+        stock.subtract(pend).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+
+    BigDecimal compraCabeza = compra;
+    BigDecimal minCabeza = min;
+    BigDecimal maxCabeza = max;
+    if (p.isUsaBaston()) {
+      try {
+        compraCabeza = resolverPrecioCabeza(p, stock).setScale(4, RoundingMode.HALF_UP);
+        minCabeza = conMargenEntero(compraCabeza, margenMin);
+        maxCabeza = conMargenEntero(compraCabeza, margenMax);
+      } catch (ResponseStatusException ignored) {
+        /* sin bastón configurado */
+      }
+    }
 
     return new InventarioDto(
         p.getId(),
@@ -537,7 +552,10 @@ public class InventarioService {
         p.getBastonesPorUnidad() != null ? p.getBastonesPorUnidad() : BigDecimal.ONE,
         p.getBastonProductoId(),
         pend,
-        stock.subtract(pend).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP));
+        stockArmado,
+        compraCabeza,
+        minCabeza,
+        maxCabeza);
   }
 
   /** Quita pendientes huérfanos de productos que ya no están en la lista Armar. */

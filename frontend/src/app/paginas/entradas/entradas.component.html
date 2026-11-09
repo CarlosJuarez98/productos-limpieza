@@ -1,31 +1,32 @@
 ﻿<div class="entradas-fijo">
   <h2 class="page-title">Entrada de proveedor</h2>
 
-  @if (fechaUltimoCorte) {
-    <p class="corte-aviso">
-      Última fecha de corte:
-      <strong class="fecha-naranja-caja">{{ fechaUltimoCorte | fechaDmY }}</strong>
-    </p>
-  }
-
-  <div class="toolbar captura-meta">
-    <label class="fecha-field">
-      Fecha
-      <app-fecha-dia
-        [(ngModel)]="fecha"
-        name="fechaLote"
-        [min]="fechaMin || null"
-        [max]="fechaMax"
-        [required]="true"
-        (ngModelChange)="programarBorrador()"
-        (fechaEnter)="onFechaEnter()"
-        ariaLabel="Fecha de entrada"
-      />
-    </label>
-    <p class="total-lote">
-      Total lote
-      <strong>${{ totalLote | number: '1.2-2' }}</strong>
-    </p>
+  <div class="panel captura-resumen">
+    @if (fechaUltimoCorte) {
+      <p class="corte-aviso">
+        Última fecha de corte:
+        <strong class="fecha-naranja-caja">{{ fechaUltimoCorte | fechaDmY }}</strong>
+      </p>
+    }
+    <div class="toolbar captura-meta">
+      <label class="fecha-field">
+        Fecha
+        <app-fecha-dia
+          [(ngModel)]="fecha"
+          name="fechaLote"
+          [min]="fechaMin || null"
+          [max]="fechaMax"
+          [required]="true"
+          (ngModelChange)="programarBorrador()"
+          (fechaEnter)="onFechaEnter()"
+          ariaLabel="Fecha de entrada"
+        />
+      </label>
+      <p class="total-lote">
+        Total lote
+        <strong>${{ totalLote | number: '1.2-2' }}</strong>
+      </p>
+    </div>
   </div>
 </div>
 
@@ -261,7 +262,13 @@
     >
       +
     </button>
-    <button type="button" class="btn-guardar-filas" (click)="guardar()" [disabled]="guardando">
+    <button
+      type="button"
+      class="btn-guardar-filas"
+      (click)="guardar()"
+      (touchend)="onGuardarTouchEnd($event)"
+      [disabled]="guardando"
+    >
       {{
         guardando
           ? 'Guardando...'

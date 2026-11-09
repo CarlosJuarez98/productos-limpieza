@@ -900,7 +900,7 @@ const FRASES_SERVICIO = [
   '¡Ya abrimos! ✅🟢\nEstamos listos para servirles 🧼✨',
   'En servicio 🟢\nPase a visitarnos o pida a domicilio 🛵🏠',
   '¡Negocio abierto! 🚪✨\nLo esperamos o le llevamos su pedido 🏠.',
-  'Atendiendo con gusto 🙌\nVisítenos o escríbanos por WA_TAIL',
+  'Atendiendo con gusto 🙌\nVisítenos o escríbanos por WhatsApp',
 ];
 
 /**
@@ -1054,6 +1054,62 @@ export async function enviarTextoWhatsApp(
 
   window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
   return 'abierto';
+}
+
+/** Copia al portapapeles el texto ya listo para pegar en WhatsApp. */
+export async function copiarTextoWhatsApp(texto: string): Promise<boolean> {
+  return copiarTextoSeguro(textoParaPortapapeles((texto || '').trim()));
+}
+
+export type ProductoTextoPublicidad = {
+  nombre: string;
+  precioVentaHoy: number;
+  vendePor?: string | null;
+};
+
+/**
+ * Texto de publicidad para WhatsApp (sin imagen): saludo + lista de productos elegidos.
+ */
+export function armarTextoPublicidadWhatsApp(productos: ProductoTextoPublicidad[]): string {
+  const precios = (productos || [])
+    .map((p) => {
+      const nombre = (p.nombre || '').trim();
+      const precio = fmtPrecioPublicidad(p);
+      if (!nombre || !precio) return null;
+      return `• ${nombre} — ${precio}`;
+    })
+    .filter((x): x is string => !!x);
+  if (!precios.length) return '';
+
+  const frase = FRASES_SERVICIO[Math.floor(Math.random() * FRASES_SERVICIO.length)];
+  return [
+    saludoPublicidad(),
+    '',
+    ...frase.split('\n'),
+    '',
+    'Mira la variedad que tenemos en Amorcas:',
+    '',
+    'Precios menudeo:',
+    ...precios,
+    '',
+    'Y muchos productos más · a domicilio o en tienda.',
+    '',
+    '💳 Aceptamos pago con tarjeta o efectivo',
+    `🕘 Horario de atención: ${HORARIO_ATENCION}`,
+    `📍 ${DIR_AMORCAS}`,
+    `💬 ${TEL_AMORCAS}`,
+  ].join('\n');
+}
+
+function fmtPrecioPublicidad(p: ProductoTextoPublicidad): string {
+  const n = Number(p.precioVentaHoy);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const entero = Math.abs(n - Math.round(n)) < 0.005;
+  const num = entero ? `$${Math.round(n)}` : `$${n.toFixed(2)}`;
+  const u = (p.vendePor || '').toString().trim().toUpperCase();
+  const pieza =
+    u === 'PIEZA' || u === 'PZA' || u === 'PZ' || u.startsWith('PIEZ');
+  return pieza ? `${num}/pieza` : `${num}/litro`;
 }
 
 /** Franja inferior: pagos + horario (para fotos de galería ya guardadas). */

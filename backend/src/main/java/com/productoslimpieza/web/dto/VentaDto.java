@@ -15,5 +15,9 @@ public record VentaDto(
     BigDecimal total,
     boolean pagoTarjeta,
     /** Folio del día (1, 2, 3…); null en ventas antiguas sin folio. */
-    Long folio
+    Long folio,
+    /** True si nació al entregar un pedido a domicilio. */
+    boolean domicilio,
+    /** Producto con bastón vendido solo como cabeza (sin bastón). */
+    boolean soloCabeza
 ) {}

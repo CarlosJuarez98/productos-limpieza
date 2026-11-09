@@ -58,6 +58,9 @@ const MESES = [
       multi: true,
     },
   ],
+  host: {
+    '[class.sin-marco]': 'sinMarco',
+  },
   template: `
     <div class="fecha-dia" [class.abierto]="abierto" [class.deshabilitado]="isDisabled">
       <button
@@ -166,11 +169,21 @@ const MESES = [
         cursor: pointer;
         text-align: left;
       }
+      :host.sin-marco .fecha-trigger {
+        border: none;
+        background: transparent;
+        box-shadow: none;
+        padding-left: 0;
+        border-radius: 0;
+      }
       .fecha-trigger:hover:not(:disabled) {
         background: var(--accent-soft);
         color: var(--text);
         box-shadow: none;
         transform: none;
+      }
+      :host.sin-marco .fecha-trigger:hover:not(:disabled) {
+        background: transparent;
       }
       .fecha-dia.deshabilitado .fecha-trigger,
       .fecha-trigger:disabled {
@@ -200,6 +213,8 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
   @Input() max: string | null = null;
   @Input() ariaLabel = 'Fecha';
   @Input() required = false;
+  /** Sin borde/fondo (p. ej. fecha en cabecera de Ventas / Domicilio). */
+  @Input() sinMarco = false;
   @Output() valorChange = new EventEmitter<string>();
   /** Compat con (ngModelChange) vía CVA; también emite al elegir. */
   @Output() fechaEnter = new EventEmitter<void>();

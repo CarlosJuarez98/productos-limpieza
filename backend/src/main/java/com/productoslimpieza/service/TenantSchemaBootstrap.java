@@ -67,6 +67,8 @@ public class TenantSchemaBootstrap implements ApplicationRunner {
     dropFechaOnlyUnique("CORTES_CAJA");
     ensureCorteTenantFechaUnique();
     ensurePagoTarjetaColumn();
+    ensureVentaDomicilioColumn();
+    ensureVentaSoloCabezaColumn();
     ensureDepartamentoColumn();
     ensureBastonColumns();
     ensurePedidoNumeroColumn();
@@ -198,6 +200,73 @@ public class TenantSchemaBootstrap implements ApplicationRunner {
       log.info("Añadida columna PAGO_TARJETA a VENTAS");
     } catch (Exception e) {
       log.warn("No se pudo añadir PAGO_TARJETA a VENTAS: {}", e.getMessage());
+    }
+  }
+
+  /** Productos con bastón vendidos solo como cabeza. */
+  private void ensureVentaSoloCabezaColumn() {
+    if (!tableExists("VENTAS")) {
+      return;
+    }
+    addColumnIfMissing(
+        "VENTAS",
+        "SOLO_CABEZA",
+        "ALTER TABLE VENTAS ADD SOLO_CABEZA NUMBER(1) DEFAULT 0 NOT NULL");
+    // Sin NOT NULL directo: Oracle ORA-01758 si la tabla ya tiene filas.
+    addColumnIfMissing(
+        "VENTAS",
+        "DESARMADOS",
+        "ALTER TABLE VENTAS ADD DESARMADOS NUMBER(14,4) DEFAULT 0");
+    try {
+      jdbc.update("UPDATE VENTAS SET DESARMADOS = 0 WHERE DESARMADOS IS NULL");
+    } catch (Exception ignored) {
+      /* columna aún no existe o sin filas */
+    }
+  }
+
+  /** Distintivo: ventas nacidas de entrega a domicilio. */
+  private void ensureVentaDomicilioColumn() {
+    if (!tableExists("VENTAS")) {
+      return;
+    }
+    addColumnIfMissing(
+        "VENTAS",
+        "DOMICILIO",
+        "ALTER TABLE VENTAS ADD DOMICILIO NUMBER(1) DEFAULT 0 NOT NULL");
+    if (!tableExists("PEDIDO_DOMICILIO_VENTAS") || !columnExists("VENTAS", "DOMICILIO")) {
+      return;
+    }
+    try {
+      int limpiar =
+          jdbc.update(
+              """
+              UPDATE VENTAS v
+                 SET DOMICILIO = 0
+               WHERE DOMICILIO = 1
+                 AND NOT EXISTS (
+                       SELECT 1 FROM PEDIDO_DOMICILIO_VENTAS pdv
+                        WHERE pdv.VENTA_ID = v.ID
+                     )
+              """);
+      if (limpiar > 0) {
+        log.info("Quitada marca domicilio a {} venta(s) de mostrador", limpiar);
+      }
+      int marcar =
+          jdbc.update(
+              """
+              UPDATE VENTAS v
+                 SET DOMICILIO = 1
+               WHERE (DOMICILIO IS NULL OR DOMICILIO = 0)
+                 AND EXISTS (
+                       SELECT 1 FROM PEDIDO_DOMICILIO_VENTAS pdv
+                        WHERE pdv.VENTA_ID = v.ID
+                     )
+              """);
+      if (marcar > 0) {
+        log.info("Marcadas {} venta(s) históricas como domicilio", marcar);
+      }
+    } catch (Exception e) {
+      log.warn("No se pudo sincronizar DOMICILIO en VENTAS: {}", e.getMessage());
     }
   }
 

@@ -18,6 +18,7 @@ import { PageAlertsComponent } from '../../page-alerts.component';
 import { ClearableDirective } from '../../clearable.directive';
 import { SoloNumerosDirective } from '../../solo-numeros.directive';
 import {
+  capturaCtaTouchEnd,
   capturaGuardarScrollMain,
   capturaPaginaVisible,
   capturaRestaurarScrollMain,
@@ -26,6 +27,7 @@ import {
   esMovilTactil,
   focoEnCapturaLinea,
   observarTecladoCaptura,
+  programarQuitarCapturaTeclado,
   scrollCampoCaptura,
   scrollEnMain,
   scrollLineaCapturaComfort,
@@ -33,12 +35,23 @@ import {
 import { FechaDiaComponent } from '../../fecha-dia.component';
 import { FechaDmYPipe, formatFechaDmY } from '../../fecha-dmy.pipe';
 import {
+  CajaResumen,
   InventarioItem,
   ModoVenta,
   MODOS_VENTA,
   PedidoDomicilio,
   TipoVenta,
 } from '../../modelos';
+
+type PeriodoDom = {
+  id: string;
+  chip: string;
+  rango: string;
+  desde: string;
+  hasta: string;
+};
+
+const INICIO_HISTORICO = '2000-01-01';
 import { alinearLineasCaptura, capturaEsMovil, capturaLineasVacias, capturaBreakpointCambio, capturaTieneFocoEnCampo } from '../../paginacion.util';
 import { ProductoAutocompleteComponent } from '../../producto-autocomplete.component';
 import { compartirTicketWhatsApp } from '../../ticket-whatsapp.util';
@@ -74,7 +87,11 @@ export class DomicilioComponent implements OnInit, OnDestroy {
 
   productos: InventarioItem[] = [];
   pendientes: PedidoDomicilio[] = [];
-  historial: PedidoDomicilio[] = [];
+  /** Todos los pedidos (para filtrar por corte). */
+  todosPedidos: PedidoDomicilio[] = [];
+  caja: CajaResumen | null = null;
+  periodoId = 'actual';
+  mostrarCortes = false;
   /** Clientes que ya tuvieron al menos un pedido a domicilio. */
   clientesConocidos: string[] = [];
   clienteListaAbierta = false;
@@ -109,6 +126,7 @@ export class DomicilioComponent implements OnInit, OnDestroy {
   private focusTimer3: ReturnType<typeof setTimeout> | null = null;
   private idsPreparables = new Set<number>();
   private tecladoCleanup?: () => void;
+  private tecladoUiTimer: ReturnType<typeof setTimeout> | null = null;
   /** Evita realinear al abrir teclado (resize por altura). */
   private capturaMovil = capturaEsMovil();
 
@@ -134,10 +152,16 @@ export class DomicilioComponent implements OnInit, OnDestroy {
     const enLinea = focoEnCapturaLinea(ae);
     const next = capturaTecladoAbierto() && enLinea;
     const cerro = this.tecladoAbierto && !next;
-    if (next !== this.tecladoAbierto) {
-      this.tecladoAbierto = next;
-      document.body.classList.toggle('captura-teclado', next);
-      this.cdr.detectChanges();
+    if (next) {
+      if (this.tecladoUiTimer != null) {
+        clearTimeout(this.tecladoUiTimer);
+        this.tecladoUiTimer = null;
+      }
+      if (!this.tecladoAbierto) {
+        this.tecladoAbierto = true;
+        document.body.classList.add('captura-teclado');
+        this.cdr.detectChanges();
+      }
     }
     if (cerro) {
       if (focoEnCapturaLinea()) {
@@ -146,9 +170,14 @@ export class DomicilioComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
         return;
       }
-      document.body.classList.remove('captura-teclado');
-      if (!capturaPaginaVisible()) return;
-      setTimeout(() => this.anclarLineaTrasTeclado(), 160);
+      if (this.tecladoUiTimer != null) clearTimeout(this.tecladoUiTimer);
+      this.tecladoUiTimer = programarQuitarCapturaTeclado(() => {
+        this.tecladoUiTimer = null;
+        this.tecladoAbierto = false;
+        document.body.classList.remove('captura-teclado');
+        this.cdr.detectChanges();
+        if (capturaPaginaVisible()) this.anclarLineaTrasTeclado();
+      });
       return;
     }
     if (recolocar && next && ae instanceof HTMLInputElement) {
@@ -162,6 +191,11 @@ export class DomicilioComponent implements OnInit, OnDestroy {
         setTimeout(() => scrollCampoCaptura(ae, { forceTop }), 280);
       });
     }
+  }
+
+  onGuardarTouchEnd(ev: TouchEvent): void {
+    if (this.guardando || this.totalTicket <= 0 || this.hayExcesoStock) return;
+    capturaCtaTouchEnd(ev, () => this.guardar());
   }
 
   /** Tras cerrar teclado: ancla la línea activa / última en posición cómoda. */
@@ -220,6 +254,10 @@ export class DomicilioComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.tecladoCleanup?.();
     this.tecladoCleanup = undefined;
+    if (this.tecladoUiTimer != null) {
+      clearTimeout(this.tecladoUiTimer);
+      this.tecladoUiTimer = null;
+    }
     document.body.classList.remove('captura-teclado');
     if (this.focusTimer != null) clearTimeout(this.focusTimer);
     if (this.focusTimer2 != null) clearTimeout(this.focusTimer2);
@@ -355,11 +393,12 @@ export class DomicilioComponent implements OnInit, OnDestroy {
       next: ({ inv, todos, caja, recetas }) => {
         this.productos = inv;
         this.idsPreparables = new Set((recetas || []).map((r) => r.productoResultadoId));
-        this.pendientes = todos.filter((p) => p.estado === 'PENDIENTE');
-        this.historial = todos.filter((p) => p.estado !== 'PENDIENTE').slice(0, 20);
+        this.todosPedidos = todos || [];
+        this.pendientes = this.todosPedidos.filter((p) => p.estado === 'PENDIENTE');
+        this.caja = caja;
         const vistos = new Set<string>();
         const nombres: string[] = [];
-        for (const p of todos) {
+        for (const p of this.todosPedidos) {
           const n = (p.cliente || '').trim();
           if (!n) continue;
           const key = n.toLocaleLowerCase('es');
@@ -373,6 +412,9 @@ export class DomicilioComponent implements OnInit, OnDestroy {
         this.fechaUltimoCorte =
           caja.fechaUltimoCorte ||
           (caja.fechaInicio ? this.sumarDias(caja.fechaInicio, -1) : null);
+        if (!this.periodos.some((p) => p.id === this.periodoId)) {
+          this.periodoId = 'actual';
+        }
         this.asegurarFechaValida();
       },
       error: (e) => (this.error = e.error?.error || 'No se pudo cargar'),
@@ -969,6 +1011,7 @@ export class DomicilioComponent implements OnInit, OnDestroy {
     if (!this.entregaPedido || !this.puedeConfirmarEntrega) return;
     const p = this.entregaPedido;
     this.entregando = true;
+    // fecha = día de entrega (auditoría). La venta usa la fecha de levantamiento del pedido.
     this.api
       .entregarDomicilio(p.id, { fecha: this.hoyLocal(), pagoTarjeta: this.entregaTarjeta })
       .subscribe({
@@ -976,6 +1019,7 @@ export class DomicilioComponent implements OnInit, OnDestroy {
         this.entregando = false;
         this.cerrarEntrega();
         if (this.editandoId === p.id) this.cancelarEdicion();
+        this.ok = `Entregado. Venta registrada con fecha del pedido (${formatFechaDmY(p.fecha)}).`;
         this.cargar();
       },
       error: (e) => {
@@ -983,6 +1027,94 @@ export class DomicilioComponent implements OnInit, OnDestroy {
         this.error = e.error?.error || 'No se pudo entregar';
       },
     });
+  }
+
+  /** Periodo abierto + cada corte cerrado (más reciente primero). */
+  get periodos(): PeriodoDom[] {
+    const opts: PeriodoDom[] = [];
+    const hoy = this.hoyLocal();
+    const fechaInicio = this.caja?.fechaInicio || null;
+    const fechaFin = this.caja?.fechaFin || hoy;
+
+    if (fechaInicio) {
+      opts.push({
+        id: 'actual',
+        chip: 'Actual',
+        rango: `${formatFechaDmY(fechaInicio)} → ${formatFechaDmY(fechaFin)}`,
+        desde: fechaInicio,
+        hasta: fechaFin,
+      });
+    }
+
+    const cortes = [...(this.caja?.fechasCorte || [])].sort((a, b) => b.localeCompare(a));
+    const asc = [...cortes].sort((a, b) => a.localeCompare(b));
+    for (const hasta of cortes) {
+      const idx = asc.indexOf(hasta);
+      const desde = idx > 0 ? this.sumarDias(asc[idx - 1], 1) : INICIO_HISTORICO;
+      opts.push({
+        id: hasta,
+        chip: formatFechaDmY(hasta),
+        rango: `${formatFechaDmY(desde)} → ${formatFechaDmY(hasta)}`,
+        desde,
+        hasta,
+      });
+    }
+
+    if (!opts.length) {
+      opts.push({
+        id: 'actual',
+        chip: 'Actual',
+        rango: `hasta ${formatFechaDmY(hoy)}`,
+        desde: INICIO_HISTORICO,
+        hasta: hoy,
+      });
+    }
+    return opts;
+  }
+
+  get periodoActivo(): PeriodoDom {
+    return this.periodos.find((p) => p.id === this.periodoId) || this.periodos[0];
+  }
+
+  get cortesDisponibles(): PeriodoDom[] {
+    return this.periodos.filter((p) => p.id !== 'actual');
+  }
+
+  get labelPeriodo(): string {
+    const p = this.periodoActivo;
+    if (!p) return '';
+    return p.id === 'actual' ? `Periodo actual · ${p.rango}` : `Corte ${p.chip} · ${p.rango}`;
+  }
+
+  /** Entregados cuyo pedido se levantó en el periodo/corte seleccionado. */
+  get entregadosDelPeriodo(): PedidoDomicilio[] {
+    const per = this.periodoActivo;
+    if (!per) return [];
+    return this.todosPedidos
+      .filter(
+        (p) =>
+          p.estado === 'ENTREGADA' &&
+          p.fecha >= per.desde &&
+          p.fecha <= per.hasta
+      )
+      .sort((a, b) => {
+        const fe = (b.fechaEntrega || b.fecha).localeCompare(a.fechaEntrega || a.fecha);
+        if (fe !== 0) return fe;
+        return (b.id || 0) - (a.id || 0);
+      });
+  }
+
+  get totalEntregadosPeriodo(): number {
+    return this.entregadosDelPeriodo.reduce((s, p) => s + (Number(p.total) || 0), 0);
+  }
+
+  seleccionarPeriodo(id: string): void {
+    this.periodoId = id;
+    if (id !== 'actual') this.mostrarCortes = true;
+  }
+
+  toggleCortes(): void {
+    this.mostrarCortes = !this.mostrarCortes;
   }
 
   async cancelar(p: PedidoDomicilio): Promise<void> {

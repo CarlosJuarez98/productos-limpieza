@@ -35,6 +35,7 @@ public class ApiController {
   private final PublicidadMediaService publicidadMediaService;
   private final PublicidadCategoriaService publicidadCategoriaService;
   private final PrestamoAdminService prestamoAdminService;
+  private final CuentaDepositoService cuentaDepositoService;
 
   public ApiController(
       VentaService ventaService,
@@ -57,7 +58,8 @@ public class ApiController {
       PublicidadGaleriaService publicidadGaleriaService,
       PublicidadMediaService publicidadMediaService,
       PublicidadCategoriaService publicidadCategoriaService,
-      PrestamoAdminService prestamoAdminService) {
+      PrestamoAdminService prestamoAdminService,
+      CuentaDepositoService cuentaDepositoService) {
     this.ventaService = ventaService;
     this.entradaService = entradaService;
     this.inventarioService = inventarioService;
@@ -78,6 +80,7 @@ public class ApiController {
     this.publicidadGaleriaService = publicidadGaleriaService;
     this.publicidadMediaService = publicidadMediaService;
     this.publicidadCategoriaService = publicidadCategoriaService;
+    this.cuentaDepositoService = cuentaDepositoService;
     this.prestamoAdminService = prestamoAdminService;
   }
 
@@ -346,6 +349,28 @@ public class ApiController {
   @DeleteMapping("/caja/movimientos/{id}")
   public void eliminarMovimiento(@PathVariable Long id) {
     cajaService.eliminarMovimiento(id);
+  }
+
+  @GetMapping("/cuentas-deposito")
+  public List<CuentaDepositoDto> cuentasDeposito(
+      @RequestParam(required = false, defaultValue = "false") boolean soloActivas) {
+    return cuentaDepositoService.listar(soloActivas);
+  }
+
+  @PostMapping("/cuentas-deposito")
+  public CuentaDepositoDto crearCuentaDeposito(@Valid @RequestBody CuentaDepositoRequest req) {
+    return cuentaDepositoService.crear(req);
+  }
+
+  @PutMapping("/cuentas-deposito/{id}")
+  public CuentaDepositoDto actualizarCuentaDeposito(
+      @PathVariable Long id, @Valid @RequestBody CuentaDepositoRequest req) {
+    return cuentaDepositoService.actualizar(id, req);
+  }
+
+  @DeleteMapping("/cuentas-deposito/{id}")
+  public void eliminarCuentaDeposito(@PathVariable Long id) {
+    cuentaDepositoService.eliminar(id);
   }
 
   @GetMapping("/apartados")

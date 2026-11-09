@@ -1,0 +1,145 @@
+<app-page-alerts />
+
+<section class="panel">
+  <h2 class="page-title">Calcular precios</h2>
+
+  <form class="form-grid calc-form" (submit)="$event.preventDefault()">
+    <label>
+      Nombre (opcional)
+      <input
+        type="text"
+        appClearable
+        [(ngModel)]="nombre"
+        name="nombreCalc"
+        placeholder="Ej. Jabón nuevo"
+        autocomplete="off"
+        (ngModelChange)="onCampoChange()"
+      />
+    </label>
+
+    <label>
+      Precio de compra
+      <div class="precio-input">
+        <span class="peso">$</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          appClearable
+          [(ngModel)]="compra"
+          name="compraCalc"
+          placeholder="0.00"
+          (ngModelChange)="onCampoChange()"
+        />
+      </div>
+    </label>
+
+    <label class="campo-modo">
+      Se vende por
+      <div class="modo-seg" role="group" aria-label="Tipo de venta">
+        <button
+          type="button"
+          class="seg-btn"
+          [class.activo]="modo === 'LITROS'"
+          (click)="setModo('LITROS')"
+        >
+          Litros
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          [class.activo]="modo === 'PIEZA'"
+          (click)="setModo('PIEZA')"
+        >
+          Pieza
+        </button>
+      </div>
+    </label>
+
+    <label>
+      Menudeo tentativo {{ unidad }}
+      <div class="precio-input">
+        <span class="peso">$</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          appClearable
+          [(ngModel)]="menudeo"
+          name="menudeoCalc"
+          [placeholder]="pistaMenudeo"
+          (ngModelChange)="onCampoChange()"
+        />
+      </div>
+    </label>
+
+    <div class="acciones-calc">
+      <button type="button" class="secondary" (click)="limpiar()">Limpiar</button>
+    </div>
+  </form>
+</section>
+
+@if (compraNum > 0) {
+  <section class="panel" style="margin-top: 1rem">
+    <h3>Sugerido {{ unidad }}</h3>
+    <div class="stats">
+      <div class="stat">
+        <span>Compra</span>
+        <strong>${{ compraNum | number: '1.2-2' }}</strong>
+      </div>
+      <div class="stat destacado">
+        <span>Mínimo</span>
+        <strong>${{ sugeridoMin | number: '1.0-0' }}</strong>
+      </div>
+      <div class="stat destacado">
+        <span>Máximo</span>
+        <strong>${{ sugeridoMax | number: '1.0-0' }}</strong>
+      </div>
+      @if (mayoreo5 != null) {
+        <div class="stat">
+          <span>Mayoreo ≥5</span>
+          <strong>${{ mayoreo5 | number: '1.0-0' }}</strong>
+        </div>
+      }
+      @if (mayoreo10 != null) {
+        <div class="stat">
+          <span>Mayoreo ≥10</span>
+          <strong>${{ mayoreo10 | number: '1.0-0' }}</strong>
+        </div>
+      }
+    </div>
+    @if (nombre.trim()) {
+      <p class="muted hint nombre-ref">Referencia: {{ nombre.trim() }} (no se guarda)</p>
+    }
+  </section>
+}
+
+@if (filasVolumen.length) {
+  <section class="panel" style="margin-top: 1rem">
+    <h3>Precio por volumen</h3>
+    <div class="tabla-wrap">
+      <table class="vol-tabla">
+        <thead>
+          <tr>
+            <th>Cantidad</th>
+            <th class="num">Mín</th>
+            <th class="num">Máx</th>
+            @if (menudeoNum != null) {
+              <th class="num">Menudeo</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of filasVolumen; track f.ml) {
+            <tr [class.fila-comun]="f.destacado" [class.fila-litro]="f.ml === 1000">
+              <td>{{ f.etiqueta }}</td>
+              <td class="num">${{ f.min | number: '1.2-2' }}</td>
+              <td class="num">${{ f.max | number: '1.2-2' }}</td>
+              @if (menudeoNum != null) {
+                <td class="num destacado-celda">${{ f.menudeo | number: '1.2-2' }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

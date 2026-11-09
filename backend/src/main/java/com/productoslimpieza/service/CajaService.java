@@ -283,29 +283,21 @@ public class CajaService {
         ? nz(guardado.getFondoPeriodo())
         : (anterior == null ? FONDO_HISTORICO : FONDO_DEFAULT);
 
-    // En un periodo cerrado, los apartados del propio periodo sí salieron del cajón.
-    Totales t = calcularTotales(desde, hasta, fondo, BigDecimal.ZERO);
+    // Misma regla que al marcar/resnapshotear: ingresos suman a caja (y al sobrante a
+    // apartar). Los apartados que liquidan el corte anterior no vuelven a restar.
+    Totales t = calcularTotales(desde, hasta, fondo, exentoApartadosDesdeCorteAnterior(fechaCorte));
 
     BigDecimal calculadora = guardado.getTotalCalculadora();
-    BigDecimal diferencia = null;
-    if (calculadora != null) {
-      diferencia = calculadora.subtract(t.totalCaja).setScale(2, RoundingMode.HALF_UP);
-    } else if (guardado.getTotalCaja() != null && guardado.getTotalCalculadora() != null) {
-      diferencia = guardado.getTotalCalculadora().subtract(guardado.getTotalCaja())
-          .setScale(2, RoundingMode.HALF_UP);
-    }
 
-    // Caja/negocio: snapshot del cierre. Ingresos/retiros: siempre el periodo real
-    // (misma base que las listas); evita mostrar $0 si el snapshot quedó corto.
+    // Preferir snapshot del cierre; ingresos/retiros del periodo real (listas).
     BigDecimal totalCaja = guardado.getTotalCaja() != null ? guardado.getTotalCaja() : t.totalCaja;
     BigDecimal totalNegocio =
         guardado.getTotalNegocio() != null ? guardado.getTotalNegocio() : t.totalNegocio;
     BigDecimal totalIngresos = t.ingresos;
     BigDecimal totalRetiros = t.retiros;
-    if (calculadora != null && guardado.getTotalCaja() != null) {
-      diferencia = calculadora.subtract(guardado.getTotalCaja()).setScale(2, RoundingMode.HALF_UP);
-    } else if (calculadora != null) {
-      diferencia = calculadora.subtract(t.totalCaja).setScale(2, RoundingMode.HALF_UP);
+    BigDecimal diferencia = null;
+    if (calculadora != null) {
+      diferencia = calculadora.subtract(totalCaja).setScale(2, RoundingMode.HALF_UP);
     }
 
     BigDecimal fondoNuevo = FONDO_DEFAULT;
@@ -314,10 +306,11 @@ public class CajaService {
         && cfgActual.getFondoInicial().compareTo(BigDecimal.ZERO) > 0) {
       fondoNuevo = cfgActual.getFondoInicial();
     }
-    BigDecimal paraApartar = montoParaApartar(guardado, fondoNuevo);
-    if (guardado.getParaApartar() == null || guardado.getParaApartar().compareTo(paraApartar) != 0) {
-      // detalleCorte es readOnly; el valor va en el DTO. Persistencia al normalizar/marcar.
-    }
+    // Contado − fondo: lo que este corte deja para apartar (incluye efecto de ingresos).
+    BigDecimal paraApartar =
+        guardado.getParaApartar() != null && guardado.getParaApartar().compareTo(BigDecimal.ZERO) >= 0
+            ? guardado.getParaApartar().setScale(2, RoundingMode.HALF_UP)
+            : montoParaApartar(guardado, fondoNuevo);
 
     return new CortePeriodoDto(
         fechaCorte,
