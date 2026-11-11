@@ -1327,12 +1327,13 @@ function temaDesdeCategoriaDef(cat: CategoriaPromoDef): TemaFlyer {
   };
 }
 
+/** Cada frase ya incluye el contacto por WhatsApp, con redacción coherente. */
 const FRASES_SERVICIO = [
-  'Ya estamos atendiendo.🫡\nVisítenos o haga su pedido 🏠.',
-  '¡Ya abrimos! ✅🟢\nEstamos listos para servirles 🧼✨',
-  'En servicio 🟢\nPase a visitarnos o pida a domicilio 🛵🏠',
-  '¡Negocio abierto! 🚪✨\nLo esperamos o le llevamos su pedido 🏠.',
-  'Atendiendo con gusto 🙌\nVisítenos o escríbanos por WhatsApp',
+  'Ya estamos atendiendo.🫡\nVisítenos o escríbanos por WhatsApp al 2471206128 o al 2411368613.',
+  '¡Ya abrimos! ✅🟢\nEstamos listos para servirles 🧼✨\nEscríbanos por WhatsApp al 2471206128 o al 2411368613.',
+  'En servicio 🟢\nPase a visitarnos, pida a domicilio 🛵🏠 o escríbanos por WhatsApp al 2471206128 o al 2411368613.',
+  '¡Negocio abierto! 🚪✨\nLo esperamos, le llevamos su pedido 🏠 o escríbanos por WhatsApp al 2471206128 o al 2411368613.',
+  'Atendiendo con gusto 🙌\nVisítenos o escríbanos por WhatsApp al 2471206128 o al 2411368613.',
 ];
 
 function textoShareDe(_titulo: string, precios: PrecioItem[]): string {
@@ -1353,8 +1354,6 @@ function textoShareDe(_titulo: string, precios: PrecioItem[]): string {
     '💳 Aceptamos pago con tarjeta o efectivo',
     `🕘 Horario de atención: 9:00 am – 8:00 pm`,
     `📍 ${DIR}`,
-    // WA_ICON → logo en imagen; en portapapeles → 💬 + número
-    `WA_ICON ${TEL}`,
   ].join('\n');
 }
 

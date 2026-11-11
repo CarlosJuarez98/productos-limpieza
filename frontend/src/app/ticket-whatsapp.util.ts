@@ -894,13 +894,17 @@ export type ResultadoSharePublicidad = {
 const HORARIO_ATENCION = '9:00 am – 8:00 pm';
 const DIR_AMORCAS = 'Fracc. Los Álamos #121-C';
 const TEL_AMORCAS = '247-120-6128';
+/** Fallback si un texto custom no menciona WhatsApp. */
+const LINEA_WHATSAPP =
+  'Escríbanos por WhatsApp al 2471206128 o al 2411368613.';
 
+/** Cada frase ya incluye el contacto por WhatsApp, con redacción coherente. */
 const FRASES_SERVICIO = [
-  'Ya estamos atendiendo.🫡\nVisítenos o haga su pedido 🏠.',
-  '¡Ya abrimos! ✅🟢\nEstamos listos para servirles 🧼✨',
-  'En servicio 🟢\nPase a visitarnos o pida a domicilio 🛵🏠',
-  '¡Negocio abierto! 🚪✨\nLo esperamos o le llevamos su pedido 🏠.',
-  'Atendiendo con gusto 🙌\nVisítenos o escríbanos por WhatsApp',
+  'Ya estamos atendiendo.🫡\nVisítenos o escríbanos por WhatsApp al 2471206128 o al 2411368613.',
+  '¡Ya abrimos! ✅🟢\nEstamos listos para servirles 🧼✨\nEscríbanos por WhatsApp al 2471206128 o al 2411368613.',
+  'En servicio 🟢\nPase a visitarnos, pida a domicilio 🛵🏠 o escríbanos por WhatsApp al 2471206128 o al 2411368613.',
+  '¡Negocio abierto! 🚪✨\nLo esperamos, le llevamos su pedido 🏠 o escríbanos por WhatsApp al 2471206128 o al 2411368613.',
+  'Atendiendo con gusto 🙌\nVisítenos o escríbanos por WhatsApp al 2471206128 o al 2411368613.',
 ];
 
 /**
@@ -1019,6 +1023,7 @@ function textoSharePublicidad(titulo: string, textoDespues?: string): string {
   }
 
   const extras: string[] = [];
+  if (!/escríbanos por WhatsApp|WhatsApp al \d/i.test(out)) extras.push(LINEA_WHATSAPP);
   if (!tienePagos) extras.push('💳 Aceptamos pago con tarjeta o efectivo');
   if (!tieneHorario) extras.push(`🕘 Horario de atención: ${HORARIO_ATENCION}`);
   if (extras.length) out = `${out.trim()}\n\n${extras.join('\n')}`;
@@ -1097,7 +1102,6 @@ export function armarTextoPublicidadWhatsApp(productos: ProductoTextoPublicidad[
     '💳 Aceptamos pago con tarjeta o efectivo',
     `🕘 Horario de atención: ${HORARIO_ATENCION}`,
     `📍 ${DIR_AMORCAS}`,
-    `💬 ${TEL_AMORCAS}`,
   ].join('\n');
 }
 
@@ -1419,8 +1423,6 @@ function textoPublicidadLineas(_tituloPromo?: string): LineaPub[] {
     { text: `💳 Aceptamos pago con tarjeta o efectivo`, size: 'body' },
     { text: `🕘 Horario de atención: ${HORARIO_ATENCION}`, size: 'body' },
     { text: `📍 ${DIR_AMORCAS}`, size: 'body' },
-    // WA_ICON → logo en imagen; en portapapeles → 💬 + número
-    { text: `WA_ICON ${TEL_AMORCAS}`, size: 'body' },
     { text: '' },
     { text: 'Amorcas · Soluciones de Limpieza', mute: true, size: 'body' },
   ];
