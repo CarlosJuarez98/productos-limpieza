@@ -224,8 +224,8 @@
 }
 
 /*
- * Punto 2 sticky flush al tope (como Inventario): top negativo = sin hueco.
- * ::before = fondo de página (no franja gris) para tapar filas encima del card.
+ * Punto 2 sticky flush al tope: top negativo = sin hueco.
+ * ::before solo tapa el hueco del top negativo (NO 50vh: tapaba tips y paso 1).
  */
 .resultados-sticky-shell {
   position: sticky;
@@ -246,7 +246,7 @@
   left: 0;
   right: 0;
   bottom: 100%;
-  height: 50vh;
+  height: 1.25rem;
   background-color: #f4fbfd;
   background-image: var(--page-bg-image);
   background-attachment: fixed;
