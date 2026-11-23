@@ -78,7 +78,13 @@
           (click)="elegirFoto(f)"
         >
           <div class="thumb-wrap">
-            <img [src]="f.src" [alt]="f.titulo" loading="lazy" decoding="async" />
+            <img
+              [src]="f.src"
+              [alt]="f.titulo"
+              loading="eager"
+              decoding="async"
+              (error)="onThumbError(f, $event)"
+            />
             @if (f.eliminable) {
               <button
                 type="button"

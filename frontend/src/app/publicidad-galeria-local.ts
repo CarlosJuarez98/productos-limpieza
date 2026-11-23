@@ -2,7 +2,7 @@ import { PublicidadGaleriaItem } from './modelos';
 
 /**
  * Semilla de galería (mismas piezas que el backend).
- * Viven en frontend/public/publicidad/ → URL /publicidad/… sin API.
+ * Archivos en frontend/public/publicidad/.
  */
 export const GALERIA_LOCAL_SEMILLA: PublicidadGaleriaItem[] = (() => {
   const contacto = 'WhatsApp 247-120-6128 · Fracc. Los Álamos #121-C';
@@ -16,7 +16,8 @@ export const GALERIA_LOCAL_SEMILLA: PublicidadGaleriaItem[] = (() => {
     id,
     titulo,
     descripcion,
-    src: `/publicidad/${file}`,
+    // API media: MIME correcto en prod (Chrome a veces falla con /publicidad/…).
+    src: `/api/publicidad/media/${file}`,
     textoShare,
     eliminable: false,
   });
@@ -35,10 +36,22 @@ export const GALERIA_LOCAL_SEMILLA: PublicidadGaleriaItem[] = (() => {
   ];
 })();
 
-/** Normaliza src de API/media a archivo estático del front cuando aplica. */
-export function publicidadSrcEstatico(raw: string): string {
+/** Nombre de archivo si es pieza estática del proyecto. */
+export function publicidadNombreEstatico(raw: string): string | null {
   const s = (raw || '').trim().split('?')[0];
   const m = s.match(/^\/(?:api\/publicidad\/media\/|publicidad\/)([^/]+)$/);
-  if (m) return `/publicidad/${m[1]}`;
-  return s;
+  return m ? m[1] : null;
+}
+
+/** Candidatos de URL para cargar/pintar una imagen de galería. */
+export function publicidadSrcCandidatos(raw: string): string[] {
+  const s = (raw || '').trim().split('?')[0];
+  if (!s) return [];
+  if (s.startsWith('blob:') || s.startsWith('data:')) return [s];
+  const nombre = publicidadNombreEstatico(s);
+  if (nombre) {
+    return [`/api/publicidad/media/${nombre}`, `/publicidad/${nombre}`];
+  }
+  if (s.startsWith('/api/publicidad/galeria/archivo/')) return [s];
+  return [s];
 }
