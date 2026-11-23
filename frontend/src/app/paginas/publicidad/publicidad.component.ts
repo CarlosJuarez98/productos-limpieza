@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../api.service';
@@ -9,7 +9,7 @@ import { InventarioItem, PublicidadGaleriaItem } from '../../modelos';
 import { coincideBusqueda } from '../../buscar-texto.util';
 import {
   GALERIA_LOCAL_SEMILLA,
-  publicidadSrcEstatico,
+  publicidadSrcCandidatos,
 } from '../../publicidad-galeria-local';
 import {
   armarTextoPublicidadWhatsApp,
@@ -60,7 +60,8 @@ export class PublicidadComponent implements OnInit, OnDestroy {
 
   constructor(
     private api: ApiService,
-    private confirmDlg: ConfirmDialogService
+    private confirmDlg: ConfirmDialogService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
@@ -96,58 +97,64 @@ export class PublicidadComponent implements OnInit, OnDestroy {
     const lista = items.length ? items : GALERIA_LOCAL_SEMILLA;
     this.galeria = lista.map((i) => this.fromApi(i));
     this.cargandoGaleria = false;
-    // Solo hidratar subidas (archivo API); las estáticas ya viven en /publicidad/.
-    void this.hidratarGaleriaComoBlob(this.galeria.filter((f) => this.esSrcSubida(f.src)));
+    // Blob estable: evita miniaturas grises (MIME / cache / Chrome).
+    void this.hidratarGaleriaComoBlob(this.galeria);
   }
 
   private fromApi(i: PublicidadGaleriaItem): FotoGaleria {
-    const url = this.mediaUrl(i.src || '');
-    const estatica = url.startsWith('/publicidad/');
+    const candidatos = publicidadSrcCandidatos(i.src || '');
+    const url = candidatos[0] || '';
     return {
       id: i.id,
       titulo: i.titulo,
       descripcion: i.descripcion || '',
-      // Cache-bust solo en subidas; estáticas del paquete no lo necesitan.
-      src: url ? (estatica ? url : `${url}?v=${this.galeriaBust}`) : '',
+      src: url ? `${url}${url.includes('?') ? '&' : '?'}v=${this.galeriaBust}` : '',
       textoShare: i.textoShare || i.titulo,
       eliminable: i.eliminable,
     };
   }
 
-  private mediaUrl(raw: string): string {
-    const s = (raw || '').trim();
-    const estatico = publicidadSrcEstatico(s);
-    if (estatico.startsWith('/publicidad/')) return estatico;
-    if (s.startsWith('/api/publicidad/galeria/archivo/')) return s.split('?')[0];
-    return s.split('?')[0];
-  }
-
-  private esSrcSubida(src: string): boolean {
-    const u = (src || '').split('?')[0];
-    return u.startsWith('/api/publicidad/galeria/archivo/');
-  }
-
-  /** Subidas del servidor → blob (Chrome a veces falla con la URL API). */
+  /** Carga cada foto por candidatos y deja blob: (miniaturas fiables). */
   private async hidratarGaleriaComoBlob(fotos: FotoGaleria[]): Promise<void> {
     if (!fotos.length) return;
     await Promise.all(
       fotos.map(async (f) => {
-        const url = (f.src || '').split('?')[0];
-        if (!url || url.startsWith('blob:') || url.startsWith('data:')) return;
-        if (url.startsWith('/publicidad/')) return;
-        try {
-          const res = await fetch(url, { cache: 'force-cache', credentials: 'same-origin' });
-          if (!res.ok) return;
-          const blob = await res.blob();
-          if (!blob.type.startsWith('image/') && blob.size < 32) return;
-          const obj = URL.createObjectURL(blob);
-          this.galeriaBlobUrls.push(obj);
-          f.src = obj;
-        } catch {
-          /* sin red: se queda la URL; si era estática ya no llega aquí */
+        const raw = (f.src || '').split('?')[0];
+        if (!raw || raw.startsWith('blob:') || raw.startsWith('data:')) return;
+        const candidatos = publicidadSrcCandidatos(raw);
+        for (const c of candidatos) {
+          try {
+            const res = await fetch(c, { cache: 'no-cache', credentials: 'same-origin' });
+            if (!res.ok) continue;
+            const blob = await res.blob();
+            const tipo = (blob.type || '').toLowerCase();
+            if (tipo && !tipo.startsWith('image/') && !tipo.includes('octet-stream')) continue;
+            if (blob.size < 32) continue;
+            const obj = URL.createObjectURL(blob);
+            this.galeriaBlobUrls.push(obj);
+            f.src = obj;
+            this.cdr.markForCheck();
+            return;
+          } catch {
+            /* siguiente candidato */
+          }
         }
       })
     );
+    this.cdr.markForCheck();
+  }
+
+  /** Si el <img> falla, prueba el siguiente candidato. */
+  onThumbError(f: FotoGaleria, ev: Event): void {
+    const img = ev.target as HTMLImageElement | null;
+    if (!img || f.src.startsWith('blob:') || f.src.startsWith('data:')) return;
+    const raw = f.src.split('?')[0];
+    const candidatos = publicidadSrcCandidatos(raw);
+    const idx = candidatos.indexOf(raw);
+    const next = idx >= 0 ? candidatos[idx + 1] : candidatos[0];
+    if (!next || next === raw) return;
+    f.src = `${next}?v=${this.galeriaBust}`;
+    this.cdr.markForCheck();
   }
 
   private limpiarGaleriaBlobs(): void {
