@@ -29,7 +29,7 @@ public class ArchivoAnualService {
 
   private static final Logger log = LoggerFactory.getLogger(ArchivoAnualService.class);
   private static final ZoneId ZONA = ZoneId.of("America/Mexico_City");
-  private static final List<String> TENANTS = List.of("admin", "mama");
+  private static final List<String> TENANTS = List.of("admin", "mama", "eloisa");
 
   private final boolean enabled;
   private final boolean dryRun;

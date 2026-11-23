@@ -181,7 +181,7 @@ public class AuthController {
     return timeoutMs - age;
   }
 
-  /** admin / mama / mamá → minúsculas sin acento. */
+  /** admin / mama / mamá / eloisa → minúsculas sin acento. */
   static String normalizeUser(String raw) {
     if (raw == null) return "";
     String u = java.text.Normalizer.normalize(raw.trim(), java.text.Normalizer.Form.NFD)
@@ -199,6 +199,7 @@ public class AuthController {
     String u = normalizeUser(username);
     if ("mama".equals(u)) return "Mamá";
     if ("admin".equals(u)) return "Admin";
+    if ("eloisa".equals(u)) return "Eloisa";
     return username;
   }
 }

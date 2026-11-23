@@ -16,6 +16,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventarioItem } from './modelos';
+import { coincideBusqueda, normalizarBusqueda } from './buscar-texto.util';
 
 /**
  * Autocomplete de producto.
@@ -371,8 +372,9 @@ export class ProductoAutocompleteComponent implements OnChanges, OnDestroy {
   onEnter(ev: Event): void {
     const ke = ev as KeyboardEvent;
     const list = this.filtrados;
-    const q = this.texto.trim().toLowerCase();
-    const exacto = list.find((p) => p.nombre.toLowerCase() === q);
+    const q = this.texto.trim();
+    const qNorm = normalizarBusqueda(q);
+    const exacto = list.find((p) => normalizarBusqueda(p.nombre) === qNorm);
     if (this.listaVisible && list.length > 0) {
       ke.preventDefault();
       // Nombre completo escrito → ese producto; si no, el activo o el primero.
@@ -391,10 +393,10 @@ export class ProductoAutocompleteComponent implements OnChanges, OnDestroy {
   }
 
   get filtrados(): InventarioItem[] {
-    const q = this.texto.trim().toLowerCase();
+    const q = this.texto.trim();
     if (!q) return [];
     return this.productos
-      .filter((p) => p.nombre.toLowerCase().includes(q))
+      .filter((p) => coincideBusqueda(p.nombre, q))
       .slice(0, 20);
   }
 

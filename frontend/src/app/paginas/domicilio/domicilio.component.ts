@@ -32,6 +32,7 @@ import {
   scrollEnMain,
   scrollLineaCapturaComfort,
 } from '../../captura-focus.util';
+import { coincideBusqueda } from '../../buscar-texto.util';
 import { FechaDiaComponent } from '../../fecha-dia.component';
 import { FechaDmYPipe, formatFechaDmY } from '../../fecha-dmy.pipe';
 import {
@@ -327,11 +328,9 @@ export class DomicilioComponent implements OnInit, OnDestroy {
   }
 
   get clientesFiltrados(): string[] {
-    const q = this.cliente.trim().toLocaleLowerCase('es');
+    const q = this.cliente.trim();
     if (!q) return this.clientesConocidos.slice(0, 30);
-    return this.clientesConocidos
-      .filter((c) => c.toLocaleLowerCase('es').includes(q))
-      .slice(0, 30);
+    return this.clientesConocidos.filter((c) => coincideBusqueda(c, q)).slice(0, 30);
   }
 
   abrirListaClientes(): void {

@@ -10,10 +10,11 @@ import { ClearableDirective } from '../../clearable.directive';
 import { SoloNumerosDirective } from '../../solo-numeros.directive';
 import { AjusteInventario, etiquetaPrecioUnidad, inferirDepartamento, InventarioItem, MargenConfig } from '../../modelos';
 import { PullRefreshService } from '../../pull-refresh.service';
-import { PaginacionEstado } from '../../paginacion.util';
+import { capturaEsMovil, PaginacionEstado, pageSizeDefault } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
 import { FechaDmYPipe } from '../../fecha-dmy.pipe';
 import { FechaDiaComponent } from '../../fecha-dia.component';
+import { coincideBusqueda } from '../../buscar-texto.util';
 import { compararNombreNatural } from '../../nombre-natural.util';
 import { OfflineService } from '../../offline.service';
 import { precioConDescuentoEntero, precioConMargenArriba, noBajoCompra } from '../../captura-focus.util';
@@ -102,8 +103,10 @@ export class InventarioComponent implements OnInit, OnDestroy {
   editando: InventarioItem | null = null;
   menuColumnas = false;
   menuMargenes = false;
-  pag = new PaginacionEstado<InventarioItem>();
+  /** Pocos por página para que el bloque + «Siguiente» quepan sin tanto scroll. */
+  pag = new PaginacionEstado<InventarioItem>(pageSizeDefault(5, 8));
   pagAjustes = new PaginacionEstado<AjusteInventario>(10);
+  private resizeTimer: ReturnType<typeof setTimeout> | null = null;
   ajustes: AjusteInventario[] = [];
   editandoAjuste: AjusteInventario | null = null;
   formAjuste: FormAjuste = this.formAjusteVacio();
@@ -172,6 +175,7 @@ export class InventarioComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.cargarVisibles();
+    this.ajustarPageSizeVista();
     void this.pintarDesdeCache();
     this.cargar();
     this.pullSub = this.pullRefresh.refresh$.subscribe(() => this.cargar());
@@ -180,6 +184,35 @@ export class InventarioComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.pullSub?.unsubscribe();
     if (this.filtroTimer != null) clearTimeout(this.filtroTimer);
+    if (this.resizeTimer != null) clearTimeout(this.resizeTimer);
+  }
+
+  @HostListener('window:resize')
+  onResize(): void {
+    if (this.resizeTimer != null) clearTimeout(this.resizeTimer);
+    this.resizeTimer = setTimeout(() => this.ajustarPageSizeVista(), 120);
+  }
+
+  /**
+   * Cuántos productos caben con el paginador a la vista (móvil = cards;
+   * escritorio = filas de tabla). En móvil no forzar 4+: tapa el sticky.
+   */
+  private ajustarPageSizeVista(): void {
+    if (typeof window === 'undefined') return;
+    const movil =
+      window.matchMedia('(max-width: 767px)').matches || capturaEsMovil();
+    const main = document.querySelector('main') as HTMLElement | null;
+    const alto = main?.clientHeight || window.innerHeight || 700;
+    // Título, buscador sticky, Márgenes/Columnas y barra Anterior/Siguiente.
+    const reserva = movil ? 290 : 300;
+    const usable = Math.max(140, alto - reserva);
+    // Card compacta: nombre + meta + precio/stock/acciones.
+    const altoItem = movil ? 128 : 48;
+    const caben = Math.floor(usable / altoItem);
+    const size = movil
+      ? Math.max(2, Math.min(5, caben || 2))
+      : Math.max(6, Math.min(12, caben));
+    this.pag.setPageSize(size);
   }
 
   @HostListener('document:click')
@@ -602,10 +635,10 @@ export class InventarioComponent implements OnInit, OnDestroy {
   }
 
   private rebuildFiltrados(reset = false): void {
-    const q = this.filtro.trim().toLowerCase();
+    const q = this.filtro.trim();
     const base = !q
       ? [...this.items]
-      : this.items.filter((i) => i.nombre.toLowerCase().includes(q));
+      : this.items.filter((i) => coincideBusqueda(i.nombre, q));
     base.sort((a, b) => compararNombreNatural(a.nombre, b.nombre));
     this.filtrados = base;
     this.pag.setItems(this.filtrados, reset);
@@ -646,40 +679,29 @@ export class InventarioComponent implements OnInit, OnDestroy {
   paginaAnterior(): void {
     if (!this.pag.anterior()) return;
     this.cancelar();
-    this.scrollLista();
+    this.resetScrollListasInternas();
   }
 
   paginaSiguiente(): void {
     if (!this.pag.siguiente()) return;
     this.cancelar();
-    this.scrollLista();
+    this.resetScrollListasInternas();
   }
 
-  private scrollLista(): void {
-    // El app-paginador ya lleva al inicio; refuerzo por si el layout tarda.
-    const irArriba = () => {
-      const ancla = document.getElementById('inv-lista-top') || this.listaResultados?.nativeElement;
-      if (!ancla) return;
-      const scope = this.listaResultados?.nativeElement || ancla;
-      scope.querySelectorAll?.('.table-wrap, .hist-cards').forEach((el) => {
-        if (el instanceof HTMLElement) el.scrollTop = 0;
-      });
-      const main = document.querySelector('main') as HTMLElement | null;
-      if (main) {
-        const y =
-          ancla.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 8;
-        main.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
-      } else {
-        ancla.scrollIntoView({ behavior: 'auto', block: 'start' });
-      }
-    };
-    setTimeout(irArriba, 0);
-    setTimeout(irArriba, 80);
-    setTimeout(irArriba, 200);
+  /** Solo resetea scroll interno de tabla/cards; no mueve main (botones quedan fijos). */
+  private resetScrollListasInternas(): void {
+    const scope = this.listaResultados?.nativeElement;
+    if (!scope) return;
+    scope.querySelectorAll?.('.table-wrap, .hist-cards').forEach((el) => {
+      if (el instanceof HTMLElement) el.scrollTop = 0;
+    });
   }
 
   toggleLista(): void {
     this.listaAbierta = !this.listaAbierta;
+    if (this.listaAbierta) {
+      setTimeout(() => this.ajustarPageSizeVista(), 0);
+    }
   }
 
   toggleAjuste(): void {

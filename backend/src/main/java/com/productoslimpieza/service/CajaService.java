@@ -76,6 +76,7 @@ public class CajaService {
   @Transactional
   public CajaResumenDto resumen() {
     CajaConfig cfg = getOrCreateConfig();
+    asegurarFechasPeriodo(cfg);
     asegurarCorteInicialSiNoHay(cfg);
     asegurarIngresosPorRetirosBanco();
     // Si el corte anterior dejó ingresos/retiros en el abierto, los regresa al corte
@@ -124,9 +125,11 @@ public class CajaService {
     // Negocio = efectivo del periodo + saldo de banco (global, no del periodo).
     BigDecimal totalNegocio = t.totalCaja.add(saldoBancoGlobal).setScale(2, RoundingMode.HALF_UP);
 
+    // fechaFin del DTO = fin planeado del periodo (tope del corte); los totales usan `hasta`.
+    LocalDate finMostrar = cfg.getFechaFin() != null ? cfg.getFechaFin() : hasta;
     return new CajaResumenDto(
         cfg.getFechaInicio(),
-        hasta,
+        finMostrar,
         t.fondo,
         t.productos,
         t.recargas,
@@ -344,9 +347,12 @@ public class CajaService {
     CajaConfig cfg = getOrCreateConfig();
     if (req.fechaInicio() != null) cfg.setFechaInicio(req.fechaInicio());
     if (req.fechaFin() != null) {
-      if (req.fechaFin().isAfter(LocalDate.now(ZONA))) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha fin no puede ser posterior a hoy");
+      LocalDate inicio = cfg.getFechaInicio();
+      if (inicio != null && req.fechaFin().isBefore(inicio)) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST, "La fecha fin no puede ser anterior al inicio del periodo");
       }
+      // Se puede planear el fin (p. ej. domingo) aunque hoy sea viernes.
       cfg.setFechaFin(req.fechaFin());
     }
     if (req.fondoInicial() != null) cfg.setFondoInicial(req.fondoInicial());
@@ -357,8 +363,8 @@ public class CajaService {
    * Registra un corte. Guarda snapshot del periodo cerrado (incl. ingresos/retiros)
    * y abre el nuevo con el fondo indicado; el periodo abierto arranca ingresos/retiros en 0.
    *
-   * <p>El cierre cubre todo el periodo abierto del resumen (al menos hasta hoy). Si la fecha
-   * pedida se quedó atrás, se extiende el corte para no dejar ingresos colgados en el siguiente.
+   * <p>El cierre respeta la fecha de corte pedida (p. ej. viernes). Ventas/movimientos de
+   * días posteriores (sáb/dom) no entran en este corte: quedan para el periodo nuevo.
    */
   @Transactional
   public CajaConfig marcarCorte(MarcarCorteRequest req) {
@@ -382,16 +388,8 @@ public class CajaService {
           "La fecha de corte debe ser desde el inicio del periodo (" + desde + ")");
     }
 
-    // Mismo tope que el resumen: no dejar movs del abierto fuera del snapshot.
-    LocalDate abiertoHasta = finPeriodoAbierto(cfg);
-    if (abiertoHasta.isAfter(hoy)) {
-      abiertoHasta = hoy;
-    }
-    LocalDate hasta = cortePedido.isBefore(abiertoHasta) ? abiertoHasta : cortePedido;
-    LocalDate ultimaMov = movimientoRepo.findMaxFechaBetween(desde, hoy).orElse(null);
-    if (ultimaMov != null && hasta.isBefore(ultimaMov)) {
-      hasta = ultimaMov;
-    }
+    // Tope estricto: no alargar el corte a días posteriores (sáb/dom fuera si cortas viernes).
+    LocalDate hasta = cortePedido;
 
     BigDecimal fondoCierre =
         req.fondoPeriodo() != null ? nz(req.fondoPeriodo()) : nz(cfg.getFondoInicial());
@@ -406,7 +404,6 @@ public class CajaService {
     }
 
     LocalDate inicio = hasta.plusDays(1);
-    LocalDate fin = hoy.isBefore(inicio) ? inicio : hoy;
     BigDecimal fondo = req.fondoInicial() != null ? req.fondoInicial() : FONDO_DEFAULT;
 
     // Automático: contado real − fondo que queda en caja (default $200).
@@ -421,7 +418,10 @@ public class CajaService {
     corteRepo.save(c);
 
     cfg.setFechaInicio(inicio);
-    cfg.setFechaFin(fin);
+    // Siempre hay inicio y fin: el nuevo periodo arranca el día siguiente;
+    // el fin queda en hoy (o el mismo inicio si el corte fue hoy) para que
+    // marquen cuántos días dura el siguiente (2, 3, n…).
+    cfg.setFechaFin(hoy.isBefore(inicio) ? inicio : hoy);
     cfg.setFondoInicial(fondo);
     return configRepo.save(cfg);
   }
@@ -619,10 +619,40 @@ public class CajaService {
     return configRepo.findByTenantId(TenantContext.require()).orElseGet(() -> {
       CajaConfig c = new CajaConfig();
       c.setId(configRepo.nextId());
-      c.setTenantId(TenantContext.require());
-      c.setFondoInicial(FONDO_DEFAULT);
+      String tenant = TenantContext.require();
+      c.setTenantId(tenant);
+      LocalDate hoy = LocalDate.now(ZONA);
+      c.setFechaInicio(hoy);
+      c.setFechaFin(hoy);
+      // Admin: fondo típico $200. Nuevos perfiles (p. ej. eloisa) arrancan en 0.
+      // Mama sobrescribe con sus semillas de Excel.
+      c.setFondoInicial(
+          "admin".equals(tenant)
+              ? FONDO_DEFAULT
+              : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
       return configRepo.save(c);
     });
+  }
+
+  /** Garantiza inicio y fin: la suma de productos siempre usa ese rango. */
+  private void asegurarFechasPeriodo(CajaConfig cfg) {
+    if (cfg == null) return;
+    LocalDate hoy = LocalDate.now(ZONA);
+    boolean dirty = false;
+    if (cfg.getFechaInicio() == null) {
+      cfg.setFechaInicio(hoy);
+      dirty = true;
+    }
+    if (cfg.getFechaFin() == null) {
+      cfg.setFechaFin(hoy.isBefore(cfg.getFechaInicio()) ? cfg.getFechaInicio() : hoy);
+      dirty = true;
+    } else if (cfg.getFechaFin().isBefore(cfg.getFechaInicio())) {
+      cfg.setFechaFin(cfg.getFechaInicio());
+      dirty = true;
+    }
+    if (dirty) {
+      configRepo.save(cfg);
+    }
   }
 
   /**
@@ -765,13 +795,18 @@ public class CajaService {
     return encontrarCorteQueContiene(fecha) != null;
   }
 
+  /**
+   * Tope de lo que suma el periodo abierto = fecha fin del rango inicio→fin.
+   * La suma de productos (y demás totales) solo contempla ese intervalo.
+   * Si el fin es futuro, suma solo hasta hoy (el periodo aún no cerró).
+   */
   private LocalDate finPeriodoAbierto(CajaConfig cfg) {
     LocalDate hoy = LocalDate.now(ZONA);
     LocalDate fin = cfg.getFechaFin();
-    if (fin == null || fin.isBefore(hoy)) {
+    if (fin == null) {
       return hoy;
     }
-    return fin;
+    return fin.isBefore(hoy) ? fin : hoy;
   }
 
   /** Inicio del periodo que cierra en {@code fechaCorte}: día siguiente al corte anterior. */
@@ -811,17 +846,12 @@ public class CajaService {
     }
   }
 
+  /**
+   * Ya no alarga la fecha fin al registrar movimientos: el fin lo fija el usuario
+   * (día del corte). Días después del tope entran al siguiente periodo tras cortar.
+   */
   private void ampliarFechaFinSiHaceFalta(CajaConfig cfg, LocalDate fecha) {
-    LocalDate hoy = LocalDate.now(ZONA);
-    LocalDate fin = cfg.getFechaFin();
-    LocalDate necesario = fecha != null && fecha.isAfter(hoy) ? hoy : (fecha != null ? fecha : hoy);
-    if (necesario.isBefore(hoy)) {
-      necesario = hoy;
-    }
-    if (fin == null || fin.isBefore(necesario)) {
-      cfg.setFechaFin(necesario);
-      configRepo.save(cfg);
-    }
+    /* no-op a propósito */
   }
 
   /**
@@ -873,11 +903,9 @@ public class CajaService {
   }
 
   /**
-   * Tras un corte con fecha de cierre temprana, ingresos/retiros del periodo abierto
-   * (p. ej. periodo que inicia hoy) quedan fuera del snapshot. Los reasigna al día del
-   * último corte, resnapshot, y el abierto vuelve a ingresos/retiros en 0.
-   * Solo corre una vez: cuando el snapshot del último corte quedó en 0 ingresos y el
-   * live de ese rango también (todo quedó datado en el abierto).
+   * Si el snapshot del último corte quedó corto frente a los movimientos de su rango,
+   * solo resnapshot. No reasigna sáb/dom (u otros días del periodo nuevo) al corte
+   * anterior: un cierre el viernes debe dejar esos días fuera a propósito.
    */
   private void repararIngresosDejadosEnPeriodoAbierto(CajaConfig cfg) {
     if (cfg == null || cfg.getFechaInicio() == null) return;
@@ -889,49 +917,12 @@ public class CajaService {
     if (corte == null) return;
 
     LocalDate desdeCerrado = inicioPeriodoParaCorte(ultimo);
-    LocalDate hoy = LocalDate.now(ZONA);
-    LocalDate desdeAbierto = cfg.getFechaInicio();
-    if (desdeAbierto.isAfter(hoy)) return;
-
     BigDecimal ingresosCerradosLive =
         nz(movimientoRepo.sumByTipoAndFecha(TipoMovimientoCaja.INGRESO, desdeCerrado, ultimo));
     BigDecimal snapIng = corte.getTotalIngresos();
-    // Snapshot corto respecto al live del rango cerrado → solo resnapshot.
-    if (snapIng != null && snapIng.compareTo(ingresosCerradosLive) < 0) {
+    if (snapIng == null || snapIng.compareTo(ingresosCerradosLive) < 0) {
       resnapshotCorte(corte);
-      snapIng = corte.getTotalIngresos();
     }
-
-    BigDecimal ingresosAbiertos =
-        nz(movimientoRepo.sumByTipoAndFecha(TipoMovimientoCaja.INGRESO, desdeAbierto, hoy));
-    if (ingresosAbiertos.compareTo(BigDecimal.ZERO) <= 0) {
-      if (snapIng == null) {
-        resnapshotCorte(corte);
-      }
-      return;
-    }
-
-    // Fuga típica: el cerrado quedó en $0 de ingresos y todos están en el abierto.
-    boolean snapshotSinIngresos = snapIng == null || snapIng.compareTo(BigDecimal.ZERO) == 0;
-    if (!snapshotSinIngresos || ingresosCerradosLive.compareTo(BigDecimal.ZERO) > 0) {
-      return;
-    }
-
-    List<MovimientoCaja> huérfanos =
-        movimientoRepo.findByTipoInAndFechaBetweenOrderByFechaDescIdDesc(
-            List.of(
-                TipoMovimientoCaja.INGRESO,
-                TipoMovimientoCaja.RETIRO,
-                TipoMovimientoCaja.TRANSFERENCIA,
-                TipoMovimientoCaja.RETIRO_TRANSFERENCIA),
-            desdeAbierto,
-            hoy);
-    if (huérfanos.isEmpty()) return;
-    for (MovimientoCaja m : huérfanos) {
-      m.setFecha(ultimo);
-    }
-    movimientoRepo.saveAll(huérfanos);
-    resnapshotCorte(corte);
   }
 
   /**

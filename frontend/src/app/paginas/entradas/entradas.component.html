@@ -436,118 +436,207 @@
     </button>
   </div>
   @if (prepVista === 'formulas') {
-    <div class="recetas-editor prep-panel-anim">
-      @if (recetas.length) {
-        <div class="recetas-rail" aria-label="Fórmulas">
-          @for (r of recetas; track r.id) {
-            <article class="receta-card" [class.editando]="editandoRecetaId === r.id">
-              <div class="receta-card-main">
-                <strong class="receta-nombre">{{ r.productoResultadoNombre }}</strong>
-                <p class="receta-formula">
-                  {{ r.cantidadProducto | number: '1.0-4' }} L =
-                  {{ r.cantidadAgua | number: '1.0-4' }} L agua
-                  + {{ textoInsumosReceta(r) }}
-                </p>
-                <div class="receta-chips">
-                  @for (i of insumosDeReceta(r); track i.productoInsumoId) {
-                    <span class="chip">{{ i.cantidad | number: '1.0-4' }} L · {{ i.productoInsumoNombre }}</span>
-                  }
-                </div>
-              </div>
-              <span class="receta-lista-acciones">
-                <button type="button" class="secondary mini" (click)="editarFormula(r)">Editar</button>
-                <button type="button" class="danger mini" (click)="eliminarFormula(r)">Eliminar</button>
-              </span>
-            </article>
-          }
+    <div class="recetas-editor prep-panel-anim" id="formulas-editor">
+      <div class="formulas-cab">
+        <div>
+          <p class="prep-step-tit">{{ tituloFormFormula }}</p>
+          <p class="muted formulas-sub">
+            Define cómo se arma 1 producto: litros que salen = agua + concentrados.
+          </p>
         </div>
-      } @else {
-        <p class="muted">Aún no hay fórmulas. Crea la primera abajo.</p>
-      }
-
-      <div class="form-recetas">
-        <div class="campo-receta campo-receta-wide">
-          <span class="campo-receta-label">Producto preparado</span>
-          <app-producto-autocomplete
-            [productos]="productos"
-            [productoId]="formReceta.productoResultadoId"
-            (productoIdChange)="formReceta.productoResultadoId = $event"
-            placeholder="Elige o crea el producto…"
-            inputName="recetaProd"
-          />
-          <button type="button" class="linkish" (click)="abrirAltaProducto('resultado')">
-            + Producto nuevo
-          </button>
-        </div>
-        <div class="campo-receta">
-          <label class="campo-receta-label" for="recetaCantProd">Producto (L)</label>
-          <input id="recetaCantProd" type="text" inputmode="decimal" [(ngModel)]="formReceta.cantidadProducto" name="recetaCantProd" />
-        </div>
-        <div class="campo-receta">
-          <label class="campo-receta-label" for="recetaCantAgua">Agua (L)</label>
-          <input id="recetaCantAgua" type="text" inputmode="decimal" [(ngModel)]="formReceta.cantidadAgua" name="recetaCantAgua" />
-        </div>
-      </div>
-
-      <div class="mix-meter" [class.ok]="formulaCuadra()" [class.warn]="num(formReceta.cantidadProducto) > 0 && !formulaCuadra()">
-        <div class="mix-meter-track" aria-hidden="true">
-          <span class="mix-agua" [style.width.%]="pctAguaFormula()"></span>
-          <span class="mix-ins" [style.width.%]="100 - pctAguaFormula()"></span>
-        </div>
-        <p class="mix-meter-txt">
-          @if (formulaCuadra()) {
-            Mezcla lista · agua {{ pctAguaFormula() }}% · concentrado {{ 100 - pctAguaFormula() }}%
-          } @else {
-            Agua + insumos debe sumar el producto
-          }
-        </p>
-      </div>
-
-      <div class="insumos-editor">
-        <div class="insumos-editor-cab">
-          <span class="campo-receta-label">Insumos (mezcla)</span>
-          <button type="button" class="secondary mini" (click)="agregarInsumoFormula()">+ Insumo</button>
-        </div>
-        @for (ins of formReceta.insumos; track $index; let i = $index) {
-          <div class="insumo-fila">
-            <app-producto-autocomplete
-              [productos]="productos"
-              [productoId]="ins.productoInsumoId"
-              (productoIdChange)="ins.productoInsumoId = $event"
-              placeholder="Base / Hipoclorito…"
-              [inputName]="'recetaIns' + i"
-              mostrarExtra="stock"
-            />
-            <input type="text" inputmode="decimal" [(ngModel)]="ins.cantidad" [name]="'recetaCantIns' + i" placeholder="L" aria-label="Litros de insumo" />
-            <button type="button" class="danger mini" (click)="quitarInsumoFormula(i)" [disabled]="formReceta.insumos.length <= 1" title="Quitar">×</button>
-            <button type="button" class="linkish" (click)="abrirAltaProducto('insumo', i)">+ Nuevo</button>
-          </div>
+        @if (editandoRecetaId != null || formRecetaTieneDatos) {
+          <button type="button" class="secondary mini" (click)="nuevaFormula()">Limpiar</button>
         }
       </div>
 
-      @if (altaProductoPara) {
-        <div class="alta-en-receta">
-          <p class="muted">{{ altaProductoPara === 'resultado' ? 'Nuevo producto preparado' : 'Nuevo insumo' }}</p>
-          <app-producto-alta-form
-            [namePrefix]="'prepAlta' + altaProductoPara"
-            [submitLabel]="'Registrar y usar'"
-            (creado)="onProductoCreadoFormula($event)"
-            (cancelado)="altaProductoPara = null; altaInsumoIndex = null"
-          />
-        </div>
-      }
+      <ol class="formula-pasos">
+        <li class="formula-paso">
+          <span class="formula-paso-num" aria-hidden="true">1</span>
+          <div class="formula-paso-body">
+            <p class="formula-paso-tit">¿Qué producto sales?</p>
+            <div class="campo-receta campo-receta-wide">
+              <app-producto-autocomplete
+                [productos]="productos"
+                [productoId]="formReceta.productoResultadoId"
+                (productoIdChange)="formReceta.productoResultadoId = $event"
+                placeholder="Ej. Pinol, Fabuloso…"
+                inputName="recetaProd"
+              />
+              <button type="button" class="linkish" (click)="abrirAltaProducto('resultado')">
+                + Producto nuevo
+              </button>
+            </div>
+            @if (altaProductoPara === 'resultado') {
+              <div class="alta-en-receta" id="alta-producto-formula">
+                <div class="alta-nuevo-cab">
+                  <strong>Nuevo producto preparado</strong>
+                  <button
+                    type="button"
+                    class="secondary mini"
+                    (click)="altaProductoPara = null; altaInsumoIndex = null"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+                <app-producto-alta-form
+                  namePrefix="prepAltaResultado"
+                  submitLabel="Registrar y usar"
+                  (creado)="onProductoCreadoFormula($event)"
+                  (cancelado)="altaProductoPara = null; altaInsumoIndex = null"
+                />
+              </div>
+            }
+          </div>
+        </li>
+
+        <li class="formula-paso">
+          <span class="formula-paso-num" aria-hidden="true">2</span>
+          <div class="formula-paso-body">
+            <p class="formula-paso-tit">¿Cuántos litros salen?</p>
+            <label class="campo-receta campo-receta-corto" for="recetaCantProd">
+              <span class="campo-receta-label">Producto (L)</span>
+              <input
+                id="recetaCantProd"
+                type="text"
+                inputmode="decimal"
+                [(ngModel)]="formReceta.cantidadProducto"
+                name="recetaCantProd"
+                placeholder="Ej. 20"
+              />
+            </label>
+          </div>
+        </li>
+
+        <li class="formula-paso">
+          <span class="formula-paso-num" aria-hidden="true">3</span>
+          <div class="formula-paso-body">
+            <p class="formula-paso-tit">¿Con qué lo armas? (debe sumar el paso 2)</p>
+            <div class="formula-mezcla-grid">
+              <label class="campo-receta" for="recetaCantAgua">
+                <span class="campo-receta-label">Agua (L)</span>
+                <input
+                  id="recetaCantAgua"
+                  type="text"
+                  inputmode="decimal"
+                  [(ngModel)]="formReceta.cantidadAgua"
+                  name="recetaCantAgua"
+                  placeholder="Ej. 18"
+                />
+              </label>
+              <div class="mix-meter" [class.ok]="formulaCuadra()" [class.warn]="num(formReceta.cantidadProducto) > 0 && !formulaCuadra()">
+                <div class="mix-meter-track" aria-hidden="true">
+                  <span class="mix-agua" [style.width.%]="pctAguaFormula()"></span>
+                  <span class="mix-ins" [style.width.%]="100 - pctAguaFormula()"></span>
+                </div>
+                <p class="mix-meter-txt">
+                  @if (formulaCuadra()) {
+                    Cuadra · agua {{ pctAguaFormula() }}% · concentrado {{ 100 - pctAguaFormula() }}%
+                  } @else {
+                    Agua + insumos = {{ (num(formReceta.cantidadAgua) + totalInsumosFormula()) | number: '1.0-2' }} L
+                    · falta {{ faltanteFormula | number: '1.0-2' }} L
+                  }
+                </p>
+              </div>
+            </div>
+
+            <div class="insumos-editor">
+              <div class="insumos-editor-cab">
+                <span class="campo-receta-label">Concentrados / insumos</span>
+                <button type="button" class="secondary mini" (click)="agregarInsumoFormula()">+ Insumo</button>
+              </div>
+              @for (ins of formReceta.insumos; track $index; let i = $index) {
+                <div class="insumo-fila">
+                  <app-producto-autocomplete
+                    [productos]="productos"
+                    [productoId]="ins.productoInsumoId"
+                    (productoIdChange)="ins.productoInsumoId = $event"
+                    placeholder="Base / Hipoclorito…"
+                    [inputName]="'recetaIns' + i"
+                    mostrarExtra="stock"
+                  />
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    [(ngModel)]="ins.cantidad"
+                    [name]="'recetaCantIns' + i"
+                    placeholder="L"
+                    aria-label="Litros de insumo"
+                  />
+                  <button
+                    type="button"
+                    class="danger mini"
+                    (click)="quitarInsumoFormula(i)"
+                    [disabled]="formReceta.insumos.length <= 1"
+                    title="Quitar"
+                  >×</button>
+                  <button type="button" class="linkish" (click)="abrirAltaProducto('insumo', i)">+ Nuevo</button>
+                </div>
+              }
+              @if (altaProductoPara === 'insumo') {
+                <div class="alta-en-receta" id="alta-producto-formula">
+                  <div class="alta-nuevo-cab">
+                    <strong>Nuevo insumo</strong>
+                    <button
+                      type="button"
+                      class="secondary mini"
+                      (click)="altaProductoPara = null; altaInsumoIndex = null"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                  <app-producto-alta-form
+                    namePrefix="prepAltaInsumo"
+                    submitLabel="Registrar y usar"
+                    (creado)="onProductoCreadoFormula($event)"
+                    (cancelado)="altaProductoPara = null; altaInsumoIndex = null"
+                  />
+                </div>
+              }
+            </div>
+          </div>
+        </li>
+      </ol>
 
       <div class="recetas-actions">
         <button type="button" (click)="guardarFormula()" [disabled]="guardandoRecetas">
           {{ guardandoRecetas ? 'Guardando…' : editandoRecetaId != null ? 'Guardar cambios' : 'Crear fórmula' }}
         </button>
         @if (editandoRecetaId != null) {
-          <button type="button" class="secondary" (click)="nuevaFormula()">Nueva</button>
+          <button type="button" class="secondary" (click)="nuevaFormula()">Otra nueva</button>
         }
-        <button type="button" class="secondary" (click)="cancelarEdicionRecetas()">Cerrar</button>
+        <button type="button" class="secondary" (click)="cancelarEdicionRecetas()">Volver a Preparar</button>
       </div>
-<app-page-alerts [(error)]="errorRecetas" />
-<app-page-alerts [(ok)]="okRecetas" />
+      <app-page-alerts [(error)]="errorRecetas" />
+      <app-page-alerts [(ok)]="okRecetas" />
+
+      @if (recetas.length) {
+        <div class="formulas-guardadas">
+          <p class="prep-step-tit">Ya guardadas</p>
+          <div class="recetas-rail" aria-label="Fórmulas">
+            @for (r of recetas; track r.id) {
+              <article class="receta-card" [class.editando]="editandoRecetaId === r.id">
+                <div class="receta-card-main">
+                  <strong class="receta-nombre">{{ r.productoResultadoNombre }}</strong>
+                  <p class="receta-formula">
+                    {{ r.cantidadProducto | number: '1.0-4' }} L =
+                    {{ r.cantidadAgua | number: '1.0-4' }} L agua
+                    + {{ textoInsumosReceta(r) }}
+                  </p>
+                  <div class="receta-chips">
+                    @for (i of insumosDeReceta(r); track i.productoInsumoId) {
+                      <span class="chip">{{ i.cantidad | number: '1.0-4' }} L · {{ i.productoInsumoNombre }}</span>
+                    }
+                  </div>
+                </div>
+                <span class="receta-lista-acciones">
+                  <button type="button" class="secondary mini" (click)="editarFormula(r)">Editar</button>
+                  <button type="button" class="danger mini" (click)="eliminarFormula(r)">Eliminar</button>
+                </span>
+              </article>
+            }
+          </div>
+        </div>
+      }
     </div>
   }
 

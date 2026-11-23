@@ -1,7 +1,7 @@
 package com.productoslimpieza.tenant;
 
 /**
- * Usuario dueño de los datos en la sesión actual ({@code admin} o {@code mama}).
+ * Usuario dueño de los datos en la sesión actual ({@code admin}, {@code mama} o {@code eloisa}).
  */
 public final class TenantContext {
 
@@ -41,6 +41,7 @@ public final class TenantContext {
         .toLowerCase(java.util.Locale.ROOT);
     if ("mama".equals(u)) return "mama";
     if ("admin".equals(u)) return "admin";
+    if ("eloisa".equals(u)) return "eloisa";
     return u;
   }
 }

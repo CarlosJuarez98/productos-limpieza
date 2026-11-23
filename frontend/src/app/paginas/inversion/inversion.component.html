@@ -60,6 +60,48 @@
       }
     </div>
   </div>
+
+  <section class="panel panel-valor-traspaso" aria-label="Valor del negocio para traspaso">
+    <h3 class="panel-titulo">Valor del negocio (para traspaso)</h3>
+    <p class="muted valor-traspaso-intro">
+      Estimado con lo que hay hoy: mercancía a costo, dinero en caja/banco e infraestructura,
+      menos deudas con proveedores y préstamos.
+    </p>
+    <div class="stats stats-inversion stats-traspaso">
+      <div class="stat">
+        <span>Inventario actual (a costo)</span>
+        <strong>${{ (data.inventarioActualCosto || 0) | number: '1.2-2' }}</strong>
+        <small class="muted foot">Stock × precio de compra</small>
+      </div>
+      <div class="stat">
+        <span>Dinero (caja + banco)</span>
+        <strong>${{ (data.dineroDisponible || 0) | number: '1.2-2' }}</strong>
+        <small class="muted foot">Efectivo y transferencias netas</small>
+      </div>
+      <div class="stat">
+        <span>Infraestructura</span>
+        <strong>${{ data.totalInfraestructura | number: '1.2-2' }}</strong>
+        <small class="muted foot">Registrada en inversión</small>
+      </div>
+      <div class="stat">
+        <span>Deuda proveedores</span>
+        <strong>${{ (data.deudaProveedores || 0) | number: '1.2-2' }}</strong>
+        <small class="muted foot">Pedidos abiertos por pagar</small>
+      </div>
+      <div class="stat">
+        <span>Deuda préstamos (admin)</span>
+        <strong>${{ (data.deudaPrestamosAdmin || 0) | number: '1.2-2' }}</strong>
+        <small class="muted foot">Lo que el negocio debe</small>
+      </div>
+      <div class="stat destacado valor-total" [class.ok]="(data.valorNegocioTraspaso || 0) >= 0" [class.malo]="(data.valorNegocioTraspaso || 0) < 0">
+        <span>Valor estimado para traspaso</span>
+        <strong>${{ (data.valorNegocioTraspaso || 0) | number: '1.2-2' }}</strong>
+        <small class="muted foot">
+          Inventario + dinero + infra − deudas
+        </small>
+      </div>
+    </div>
+  </section>
 }
 
 <section class="panel" style="margin-top: 1rem" id="inv-inicial-top" data-pag-top>

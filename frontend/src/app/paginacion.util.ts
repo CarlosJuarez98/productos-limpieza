@@ -69,8 +69,21 @@ export function capturaTieneFocoEnCampo(): boolean {
 export class PaginacionEstado<T> {
   items: T[] = [];
   pagina = 1;
+  pageSize: number;
 
-  constructor(readonly pageSize: number = pageSizeDefault()) {}
+  constructor(pageSize: number = pageSizeDefault()) {
+    this.pageSize = Math.max(1, pageSize);
+  }
+
+  /** Cambia el tamaño de página conservando el primer ítem visible. */
+  setPageSize(size: number): void {
+    const n = Math.max(1, Math.floor(size) || 1);
+    if (n === this.pageSize) return;
+    const primero = this.desde || 1;
+    this.pageSize = n;
+    this.pagina = Math.max(1, Math.ceil(primero / n));
+    if (this.pagina > this.totalPaginas) this.pagina = this.totalPaginas;
+  }
 
   setItems(items: T[], reset = false): void {
     this.items = items ?? [];

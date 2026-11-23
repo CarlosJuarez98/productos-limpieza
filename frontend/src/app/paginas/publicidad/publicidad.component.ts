@@ -5,6 +5,7 @@ import { ApiService } from '../../api.service';
 import { ClearableDirective } from '../../clearable.directive';
 import { PageAlertsComponent } from '../../page-alerts.component';
 import { InventarioItem } from '../../modelos';
+import { coincideBusqueda } from '../../buscar-texto.util';
 import {
   armarTextoPublicidadWhatsApp,
   copiarTextoWhatsApp,
@@ -55,9 +56,9 @@ export class PublicidadComponent implements OnInit {
   }
 
   get filtrados(): InventarioItem[] {
-    const q = this.filtro.trim().toLowerCase();
+    const q = this.filtro.trim();
     if (!q) return this.productos;
-    return this.productos.filter((p) => p.nombre.toLowerCase().includes(q));
+    return this.productos.filter((p) => coincideBusqueda(p.nombre, q));
   }
 
   get seleccionCount(): number {

@@ -40,6 +40,7 @@ import { FechaDiaComponent } from '../../fecha-dia.component';
 import { PullRefreshService } from '../../pull-refresh.service';
 import { alinearLineasCaptura, capturaEsMovil, capturaLineasVacias, capturaBreakpointCambio, capturaTieneFocoEnCampo, PaginacionEstado } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
+import { coincideBusqueda } from '../../buscar-texto.util';
 import { compartirTicketVenta } from '../../ticket-whatsapp.util';
 import { RouterLink } from '@angular/router';
 
@@ -357,7 +358,8 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   private rebuildFiltradas(reset = false): void {
-    const q = this.filtro.trim().toLowerCase();
+    const q = this.filtro.trim();
+    const qLower = q.toLowerCase();
     const sinCasa = this.ventas.filter((v) => v.tipoVenta !== 'CASA');
     let base = sinCasa;
     if (this.soloHoy) {
@@ -365,13 +367,14 @@ export class VentasComponent implements OnInit, OnDestroy {
     }
     if (q) {
       const folioQ = Number(q.replace(/^#/, ''));
-      const buscaDom = 'domicilio'.startsWith(q) || q === 'dom' || q === 'domi';
+      const buscaDom =
+        'domicilio'.startsWith(qLower) || qLower === 'dom' || qLower === 'domi';
       base = base.filter((v) => {
-        const nom = (v.productoNombre ?? '').toLowerCase().includes(q);
+        const nom = coincideBusqueda(v.productoNombre, q);
         const folioHit =
           Number.isFinite(folioQ) && folioQ > 0 && v.folio != null && Number(v.folio) === folioQ;
         const domHit = buscaDom && this.esVentaDomicilio(v);
-        return nom || folioHit || String(v.folio ?? '').includes(q) || domHit;
+        return nom || folioHit || String(v.folio ?? '').includes(qLower) || domHit;
       });
     }
     this.filtradas = [...base].sort((a, b) => {

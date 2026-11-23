@@ -15,7 +15,7 @@
   </button>
 
   @if (listaAbierta) {
-    <div class="lista-cuerpo" #listaResultados>
+    <div class="lista-cuerpo inv-lista-shell" #listaResultados>
       @if (cargando && items.length === 0) {
         <p class="muted inv-loading">Cargando inventario…</p>
       } @else if (cargando && items.length > 0) {
@@ -400,6 +400,19 @@
             [attr.id]="'inv-card-' + i.id"
           >
             <p class="item-motivo">{{ i.nombre }}</p>
+            @if (col('vende') || col('depto')) {
+              <p class="item-meta inv-card-meta">
+                @if (col('vende')) {
+                  <span>{{ etiquetaUnidad(i) }}</span>
+                }
+                @if (col('vende') && col('depto')) {
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                }
+                @if (col('depto')) {
+                  <span>{{ etiquetaDepartamento(i) }}</span>
+                }
+              </p>
+            }
             <div class="item-fila">
               <div class="inv-card-resumen">
                 @if (col('menudeo')) {
@@ -464,18 +477,6 @@
               </div>
             </div>
             <dl class="card-cols">
-              @if (col('vende')) {
-                <div>
-                  <dt>Se vende por</dt>
-                  <dd>{{ etiquetaUnidad(i) }}</dd>
-                </div>
-              }
-              @if (col('depto')) {
-                <div>
-                  <dt>Departamento</dt>
-                  <dd>{{ etiquetaDepartamento(i) }}</dd>
-                </div>
-              }
               @if (col('compra')) {
                 <div>
                   <dt>Precio compra</dt>
@@ -558,15 +559,17 @@
         }
       </ul>
 
-      <app-paginador
-        [total]="pag.total"
-        [pagina]="pag.pagina"
-        [pageSize]="pag.pageSize"
-        ariaLabel="Páginas de inventario"
-        scrollAncla="#inv-lista-top"
-        (prev)="paginaAnterior()"
-        (next)="paginaSiguiente()"
-      />
+      <div class="inv-paginador-fijo">
+        <app-paginador
+          [total]="pag.total"
+          [pagina]="pag.pagina"
+          [pageSize]="pag.pageSize"
+          ariaLabel="Páginas de inventario"
+          [scrollAlCambiar]="false"
+          (prev)="paginaAnterior()"
+          (next)="paginaSiguiente()"
+        />
+      </div>
     </div>
   }
 </section>

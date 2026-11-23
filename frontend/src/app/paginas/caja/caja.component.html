@@ -2,6 +2,42 @@
 <app-page-alerts [(ok)]="ok" [(error)]="error" />
 
 <div class="caja-flow">
+<section class="panel order-periodo-fechas panel-periodo">
+  <div class="periodo-cab">
+    <h3>Periodo</h3>
+    @if (caja?.fechaInicio) {
+      <p class="ultimo-corte-pill">
+        Último corte
+        <strong class="fecha-naranja-caja">{{ fechaUltimoCorte | fechaDmY }}</strong>
+      </p>
+    }
+  </div>
+  <div class="periodo-fechas-fila">
+    <label class="campo-rango-caja">
+      <span class="campo-etiq">Inicio → fin</span>
+      <app-rango-fechas
+        [(desde)]="config.fechaInicio"
+        [(hasta)]="config.fechaFin"
+        [bloquearDesde]="true"
+        [min]="config.fechaInicio || null"
+        [max]="fechaMaxPlan"
+        ariaLabel="Periodo de caja"
+      />
+    </label>
+    @if (config.fechaInicio && config.fechaFin && config.fechaFin >= config.fechaInicio) {
+      <span class="dias-chip">{{ textoDiasPeriodo(config.fechaInicio, config.fechaFin) }}</span>
+    }
+    <button
+      type="button"
+      class="btn-aplicar-fechas"
+      (click)="guardarFechasPeriodo()"
+      [disabled]="!puedeGuardarFechas || guardandoFechas"
+    >
+      {{ guardandoFechas ? 'Guardando…' : 'Aplicar fechas' }}
+    </button>
+  </div>
+</section>
+
 @if (caja) {
   <section class="panel banco-panel order-banco ui-card">
     <div class="banco-head">
@@ -198,10 +234,15 @@
   <section class="panel totales-panel order-totales" style="margin-top: 1rem">
     <h3>Totales del periodo</h3>
     <p class="muted hint">
-      @if (caja.fechaInicio) {
-        {{ caja.fechaInicio | fechaDmY }}
-        @if (caja.fechaFin) {
-          → {{ caja.fechaFin | fechaDmY }}
+      @if (caja.fechaInicio && caja.fechaFin) {
+        {{ caja.fechaInicio | fechaDmY }} → {{ caja.fechaFin | fechaDmY }}
+        <span> · {{ textoDiasPeriodo(caja.fechaInicio, caja.fechaFin) }}</span>
+        @if (caja.fechaFin < hoyLocal()) {
+          <span class="hint-tope"> · productos solo de ese rango</span>
+        } @else if (caja.fechaFin > hoyLocal()) {
+          <span class="hint-tope"> · en curso; suma productos hasta hoy</span>
+        } @else {
+          <span class="hint-tope"> · suma productos de ese rango</span>
         }
       }
     </p>
@@ -399,28 +440,19 @@
   </section>
 }
 
-<section class="panel order-periodo" style="margin-top: 1rem">
-  <h3>Periodo / corte</h3>
-  @if (caja?.fechaInicio) {
-    <p class="corte-aviso">
-      Último corte:
-      <strong class="fecha-naranja-caja">{{ fechaUltimoCorte | fechaDmY }}</strong>
-    </p>
-  }
-  <form class="form-grid" (ngSubmit)="guardarConfig()">
-    <label class="campo-rango-caja">
-      Periodo (inicio → fin)
-      <app-rango-fechas
-        [(desde)]="config.fechaInicio"
-        [(hasta)]="config.fechaFin"
-        [bloquearDesde]="true"
-        [min]="config.fechaInicio || null"
-        [max]="fechaMax"
-        ariaLabel="Periodo de caja"
-      />
-    </label>
-    <label>
-      Dejas en caja
+<section class="panel order-corte panel-corte" style="margin-top: 1rem">
+  <div class="periodo-cab">
+    <h3>Hacer corte</h3>
+    @if (config.fechaInicio && config.fechaFin) {
+      <p class="periodo-resumen-pill">
+        {{ config.fechaInicio | fechaDmY }} → {{ config.fechaFin | fechaDmY }}
+        <span class="dias-chip dias-chip-inline">{{ textoDiasPeriodo(config.fechaInicio, config.fechaFin) }}</span>
+      </p>
+    }
+  </div>
+  <form class="corte-fila" (ngSubmit)="guardarConfig()">
+    <label class="campo-fondo-corte">
+      <span class="campo-etiq">Dejas en caja</span>
       <div class="precio-input">
         <span class="peso">$</span>
         <input
@@ -433,14 +465,14 @@
         />
       </div>
     </label>
-    <p class="muted hint corte-apartar-hint">
-      Disponible para apartar:
+    <div class="corte-apartar-box">
+      <span class="campo-etiq">A apartar</span>
       <strong>${{ paraApartarEstimado | number: '1.2-2' }}</strong>
       @if (estadoDiferencia === 'faltante' && totalCalculadora > 0) {
-        <span class="hint-faltante"> (según lo contado; hay faltante)</span>
+        <span class="hint-faltante">faltante</span>
       }
-    </p>
-    <button type="submit" [disabled]="!puedeGuardarPeriodo">
+    </div>
+    <button type="submit" class="btn-guardar-corte" [disabled]="!puedeGuardarPeriodo">
       {{ etiquetaBotonPeriodo }}
     </button>
   </form>
@@ -448,7 +480,7 @@
     <div class="cortes-hist" id="caja-cortes-hist">
       <button
         type="button"
-        class="secondary"
+        class="secondary btn-cortes-ant"
         (click)="toggleCortesAnteriores()"
         [attr.aria-expanded]="mostrarCortes"
         [attr.aria-label]="mostrarCortes ? 'Ocultar cortes anteriores' : 'Ver cortes anteriores'"

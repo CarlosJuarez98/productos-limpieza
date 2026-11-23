@@ -8,7 +8,12 @@
   flex-direction: column;
 }
 
-/* Orden: vendido/totales → banco → calculadora → resto (móvil y escritorio). */
+/* Orden: fechas arriba → totales → banco → calc → resto → corte abajo. */
+.order-periodo-fechas {
+  order: 0;
+  margin-top: 0;
+}
+
 .order-totales {
   order: 1;
 }
@@ -29,7 +34,7 @@
   order: 5;
 }
 
-.order-periodo {
+.order-corte {
   order: 6;
 }
 
@@ -371,6 +376,154 @@ td.sobrante {
   font-weight: 600;
 }
 
+.panel-periodo,
+.panel-corte {
+  padding: 0.9rem 1rem 1rem;
+}
+
+.periodo-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+.periodo-cab h3 {
+  margin: 0;
+}
+
+.ultimo-corte-pill,
+.periodo-resumen-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.45rem;
+  margin: 0;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+
+.ultimo-corte-pill {
+  background: #fff2e6;
+  border: 1px solid #f4a460;
+  color: #7a3e0c;
+}
+
+.periodo-resumen-pill {
+  background: color-mix(in srgb, var(--accent, #0f766e) 10%, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent, #0f766e) 28%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.periodo-tope-hint {
+  margin: 0 0 0.7rem;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.periodo-fechas-fila,
+.corte-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.55rem 0.65rem;
+}
+
+.campo-rango-caja {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  margin: 0;
+  min-width: min(100%, 16rem);
+  flex: 1 1 14rem;
+}
+
+.campo-fondo-corte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  margin: 0;
+  flex: 0 1 9.5rem;
+  min-width: 8rem;
+}
+
+.campo-etiq {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.dias-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: #eef6f1;
+  border: 1px solid #9fbfab;
+  color: #1f3d2a;
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dias-chip-inline {
+  min-height: auto;
+  padding: 0.12rem 0.45rem;
+  font-size: 0.75rem;
+}
+
+.btn-aplicar-fechas,
+.btn-guardar-corte {
+  flex: 0 0 auto;
+  margin: 0;
+  min-height: 2.35rem;
+  white-space: nowrap;
+}
+
+.corte-apartar-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.12rem;
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+  min-width: 7rem;
+  min-height: 2.35rem;
+  border-radius: 0.55rem;
+  background: #eef6f1;
+  border: 1px solid #9fbfab;
+  box-sizing: border-box;
+}
+
+.corte-apartar-box strong {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  color: #1f3d2a;
+  line-height: 1.15;
+}
+
+.cortes-hist {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--line, #c5d0db) 80%, transparent);
+}
+
+.btn-cortes-ant {
+  margin: 0;
+}
+
+.hint-tope {
+  color: #9a3412;
+  font-weight: 600;
+}
+
 .corte-aviso {
   margin: 0 0 0.85rem;
   padding: 0.65rem 0.85rem;
@@ -378,6 +531,135 @@ td.sobrante {
   border: 1px solid #f4a460;
   border-radius: 0.55rem;
   color: #7a3e0c;
+}
+
+@media (max-width: 767px) {
+  .panel-periodo,
+  .panel-corte {
+    padding: 0.6rem 0.7rem 0.7rem;
+  }
+
+  .periodo-cab {
+    margin-bottom: 0.4rem;
+    gap: 0.3rem 0.5rem;
+  }
+
+  .periodo-cab h3 {
+    font-size: 1rem;
+  }
+
+  .ultimo-corte-pill,
+  .periodo-resumen-pill {
+    padding: 0.18rem 0.45rem;
+    font-size: 0.74rem;
+    gap: 0.25rem 0.35rem;
+  }
+
+  /* Rango a ancho; chip + Aplicar en una fila (sin torre de 3 bloques). */
+  .periodo-fechas-fila {
+    display: flex;
+    flex-wrap: wrap;
+    flex-direction: row;
+    align-items: end;
+    gap: 0.4rem 0.5rem;
+  }
+
+  .campo-rango-caja {
+    flex: 1 1 100%;
+    min-width: 0;
+    gap: 0.2rem;
+  }
+
+  .campo-etiq {
+    font-size: 0.72rem;
+  }
+
+  .dias-chip {
+    width: auto;
+    flex: 0 0 auto;
+    min-width: 4.25rem;
+    min-height: 2.55rem;
+    padding: 0.28rem 0.55rem;
+    font-size: 0.8rem;
+  }
+
+  .btn-aplicar-fechas {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 2.55rem;
+    padding: 0.4rem 0.75rem;
+  }
+
+  /* Dejas + A apartar en fila; Guardar a ancho completo abajo. */
+  .corte-fila {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem 0.5rem;
+    align-items: end;
+  }
+
+  .campo-fondo-corte {
+    flex: none;
+    min-width: 0;
+    gap: 0.2rem;
+  }
+
+  .corte-apartar-box {
+    min-width: 0;
+    min-height: 2.55rem;
+    padding: 0.35rem 0.55rem;
+  }
+
+  .corte-apartar-box strong {
+    font-size: 0.98rem;
+  }
+
+  .btn-guardar-corte {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 2.55rem;
+  }
+
+  .totales-panel .hint {
+    font-size: 0.78rem;
+    margin: 0.25rem 0 0.55rem;
+  }
+
+  .totales-panel .hint-tope {
+    display: none; /* el rango ya dice el tope; ahorra una línea */
+  }
+
+  .order-corte {
+    margin-top: 0.75rem !important;
+  }
+
+  .cortes-hist {
+    margin-top: 0.65rem;
+    padding-top: 0.55rem;
+  }
+
+  .panel-periodo .campo-etiq {
+    /* El trigger ya muestra el rango; etiqueta sobra en móvil */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .panel-periodo .campo-rango-caja {
+    position: relative;
+  }
+
+  .panel-corte .periodo-cab {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .panel-corte .periodo-resumen-pill {
+    max-width: 100%;
+  }
 }
 
 input[readonly] {
@@ -497,10 +779,6 @@ input[readonly] {
   .movs-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.cortes-hist {
-  margin-top: 0.85rem;
 }
 
 .cortes-lista-hint {
@@ -666,7 +944,8 @@ button.linkish:hover:not(:disabled) {
 
   .movs-efectivo,
   .order-mov,
-  .order-periodo {
+  .order-periodo-fechas,
+  .order-corte {
     border-radius: 1.05rem;
   }
 
