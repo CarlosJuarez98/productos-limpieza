@@ -93,9 +93,9 @@
         <strong>${{ (data.deudaPrestamosAdmin || 0) | number: '1.2-2' }}</strong>
         <small class="muted foot">Lo que el negocio debe</small>
       </div>
-      <div class="stat destacado valor-total" [class.ok]="(data.valorNegocioTraspaso || 0) >= 0" [class.malo]="(data.valorNegocioTraspaso || 0) < 0">
+      <div class="stat destacado valor-total" [class.ok]="valorTraspaso >= 0" [class.malo]="valorTraspaso < 0">
         <span>Valor estimado para traspaso</span>
-        <strong>${{ (data.valorNegocioTraspaso || 0) | number: '1.2-2' }}</strong>
+        <strong>${{ valorTraspaso | number: '1.2-2' }}</strong>
         <small class="muted foot">
           Inventario + dinero + infra − deudas
         </small>
