@@ -4,7 +4,7 @@
   </div>
 }
 
-@if (!esLogin && sesionActiva && (offlineBanner || pendientes > 0 || offlineMsg)) {
+@if (mostrarChrome && (offlineBanner || pendientes > 0 || offlineMsg)) {
   <div
     class="offline-banner"
     [class.offline]="!enLinea"
@@ -31,7 +31,7 @@
   </div>
 }
 
-@if (sesionActiva) {
+@if (mostrarChrome) {
   <header class="top">
     <div class="brand">
       <img class="mark" src="amorcas-logo.png" alt="AMORCAS" width="52" height="52" />
@@ -89,7 +89,7 @@
   }
 </main>
 
-@if (sesionActiva) {
+@if (mostrarChrome) {
   <nav class="bottom-nav" aria-label="Operación">
     @for (link of bottomLinks; track link.path) {
       <a [routerLink]="link.path" routerLinkActive="active">

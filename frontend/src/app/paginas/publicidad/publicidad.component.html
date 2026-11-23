@@ -1,7 +1,115 @@
 <h2 class="page-title">Publicidad</h2>
 <app-page-alerts [(ok)]="ok" [(error)]="error" />
 
-<section class="panel">
+<section class="panel panel-galeria">
+  <header class="bloque-head">
+    <div class="bloque-titulos">
+      <h3>Galería</h3>
+      <span class="muted mini">
+        Elige una foto del proyecto (o ninguna) para WhatsApp. Las de la semilla funcionan sin red; subir nuevas necesita conexión.
+      </span>
+    </div>
+    <div class="bloque-acciones">
+      <button
+        type="button"
+        class="secondary"
+        (click)="sinFoto()"
+        [disabled]="!fotoId"
+        title="Enviar solo el texto"
+      >
+        Sin foto
+      </button>
+    </div>
+  </header>
+
+  <div class="galeria-upload">
+    <label class="campo">
+      Título (opcional)
+      <input
+        type="text"
+        appClearable
+        [(ngModel)]="nuevoTitulo"
+        name="nuevoTitulo"
+        placeholder="Ej. Promo marzo"
+        autocomplete="off"
+      />
+    </label>
+    <label class="campo">
+      Nota (opcional)
+      <input
+        type="text"
+        appClearable
+        [(ngModel)]="nuevoDesc"
+        name="nuevoDesc"
+        placeholder="Descripción corta"
+        autocomplete="off"
+      />
+    </label>
+    <label class="btn-subir" [class.busy]="subiendo">
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        (change)="onFileInput($event)"
+        [disabled]="subiendo"
+        hidden
+      />
+      {{ subiendo ? 'Subiendo…' : 'Subir foto' }}
+    </label>
+  </div>
+
+  @if (fotoSeleccionada; as sel) {
+    <p class="foto-elegida muted mini">
+      Foto elegida: <strong>{{ sel.titulo }}</strong>
+    </p>
+  } @else {
+    <p class="foto-elegida muted mini">Sin foto · el mensaje irá solo como texto.</p>
+  }
+
+  @if (cargandoGaleria) {
+    <p class="muted">Cargando galería…</p>
+  } @else {
+    <div class="galeria-grid" role="listbox" aria-label="Fotos de la galería">
+      @for (f of galeria; track f.id) {
+        <article
+          class="galeria-card"
+          [class.sel]="fotoId === f.id"
+          role="option"
+          [attr.aria-selected]="fotoId === f.id"
+          (click)="elegirFoto(f)"
+        >
+          <div class="thumb-wrap">
+            <img [src]="f.src" [alt]="f.titulo" loading="lazy" decoding="async" />
+            @if (f.eliminable) {
+              <button
+                type="button"
+                class="thumb-del"
+                (click)="borrarFoto(f, $event)"
+                [disabled]="borrandoId === f.id"
+                title="Quitar de la galería"
+                aria-label="Quitar de la galería"
+              >
+                {{ borrandoId === f.id ? '…' : '×' }}
+              </button>
+            }
+            @if (fotoId === f.id) {
+              <span class="chip-sel">Elegida</span>
+            }
+          </div>
+          <div class="galeria-meta">
+            <strong>{{ f.titulo }}</strong>
+            @if (f.descripcion) {
+              <span class="muted mini">{{ f.descripcion }}</span>
+            }
+          </div>
+        </article>
+      } @empty {
+        <p class="muted galeria-vacia">No hay fotos. Sube la primera.</p>
+      }
+    </div>
+  }
+</section>
+
+<section class="panel" style="margin-top: 1rem">
   <header class="bloque-head">
     <div class="bloque-titulos">
       <h3>Productos para el texto</h3>
@@ -52,6 +160,9 @@
   <header class="bloque-head">
     <div class="bloque-titulos">
       <h3>Texto WhatsApp</h3>
+      @if (fotoSeleccionada; as sel) {
+        <span class="muted mini">Con foto: {{ sel.titulo }}</span>
+      }
     </div>
     <div class="bloque-acciones">
       <button type="button" class="secondary" (click)="regenerarTexto()" [disabled]="!seleccionCount">
@@ -65,13 +176,13 @@
         class="btn-whatsapp"
         (click)="enviarWhatsApp()"
         [disabled]="enviando || !texto"
-        [attr.title]="enviando ? 'Enviando…' : 'Enviar por WhatsApp'"
+        [attr.title]="enviando ? 'Enviando…' : fotoId ? 'Enviar foto + texto' : 'Enviar por WhatsApp'"
       >
         @if (enviando) {
           …
         } @else {
-          <span class="wa-label-full">Enviar por WhatsApp</span>
-          <span class="wa-label-short">WhatsApp</span>
+          <span class="wa-label-full">{{ fotoId ? 'Foto + WhatsApp' : 'Enviar por WhatsApp' }}</span>
+          <span class="wa-label-short">{{ fotoId ? 'Foto+WA' : 'WhatsApp' }}</span>
         }
       </button>
     </div>

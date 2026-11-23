@@ -1,8 +1,11 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { from, of, switchMap, throwError } from 'rxjs';
-import { catchError, tap } from 'rxjs/operators';
+import { Observable, TimeoutError, from, of, throwError } from 'rxjs';
+import { catchError, switchMap, take, tap, timeout } from 'rxjs/operators';
 import { OfflineService, OFFLINE_SYNC_HEADER } from './offline.service';
+
+/** Si la red no responde, no colgar botones: caer a cache/cola. */
+const NET_TIMEOUT_MS = 2200;
 
 function isApi(url: string): boolean {
   return url.includes('/api/');
@@ -26,6 +29,10 @@ function isMutation(method: string): boolean {
 }
 
 function isNetworkFailure(err: unknown): boolean {
+  if (err instanceof TimeoutError) return true;
+  if (err && typeof err === 'object' && (err as { name?: string }).name === 'TimeoutError') {
+    return true;
+  }
   if (!(err instanceof HttpErrorResponse)) return false;
   return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
 }
@@ -42,11 +49,64 @@ function pathOnly(url: string): string {
   return url;
 }
 
+function cachedGet$(
+  offline: OfflineService,
+  method: string,
+  url: string,
+  networkErr?: unknown
+): Observable<HttpResponse<unknown>> {
+  const mem = offline.getCachedSync(method, url);
+  if (mem !== undefined) {
+    return of(new HttpResponse({ status: 200, body: mem }));
+  }
+  return from(offline.getCached(method, url)).pipe(
+    switchMap((cached) => {
+      if (cached !== null && cached !== undefined) {
+        return of(new HttpResponse({ status: 200, body: cached }));
+      }
+      if (networkErr !== undefined) {
+        return throwError(() => networkErr);
+      }
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 0,
+            statusText: 'Offline',
+            url,
+            error: {
+              error:
+                'Sin conexión y sin datos guardados para esta pantalla. Entra en línea una vez para cachear.',
+            },
+          })
+      );
+    })
+  );
+}
+
+function offlineMutation$(
+  offline: OfflineService,
+  method: string,
+  url: string,
+  body: unknown
+): Observable<HttpResponse<unknown>> {
+  if (isServerOnlyMutation(url)) {
+    return throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 0,
+          statusText: 'Offline',
+          url,
+          error: { error: 'Necesitas conexión para guardar categorías o galería de publicidad.' },
+        })
+    );
+  }
+  return from(offline.enqueueQuick(method, url, body));
+}
+
 /**
  * Offline para todos los usuarios:
- * - GET online: cachea respuesta
- * - GET offline / sin red: sirve cache
- * - mutaciones offline / sin red: encola y responde OK sintético
+ * - GET: sirve cache en memoria al instante; con red refresca en fondo
+ * - mutaciones offline / red caída: encola y responde OK sintético al instante
  */
 export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
   const offline = inject(OfflineService);
@@ -65,44 +125,40 @@ export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
     body = typeof req.body === 'string' ? tryParse(req.body) : req.body;
   }
 
-  // Sin conexión: no intentar red.
+  // Sin conexión: cero red.
   if (!offline.online) {
     if (isMutation(method)) {
-      if (isServerOnlyMutation(url)) {
-        return throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 0,
-              statusText: 'Offline',
-              url,
-              error: { error: 'Necesitas conexión para guardar categorías o galería de publicidad.' },
-            })
-        );
-      }
-      return from(offline.enqueue(method, url, body)).pipe(
-        switchMap(() => of(offline.syntheticSuccess(method, body)))
-      );
+      return offlineMutation$(offline, method, url, body);
     }
-    return from(offline.getCached(method, url)).pipe(
-      switchMap((cached) => {
-        if (cached !== null && cached !== undefined) {
-          return of(new HttpResponse({ status: 200, body: cached }));
-        }
-        return throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 0,
-              statusText: 'Offline',
-              url,
-              error: { error: 'Sin conexión y sin datos guardados para esta pantalla. Entra en línea una vez para cachear.' },
-            })
-        );
-      })
-    );
+    return cachedGet$(offline, method, url);
   }
 
-  // Con conexión: normal + cache; si cae la red, degradar a offline.
+  // GET con cache en RAM: UI al instante + refresh en fondo.
+  if (method === 'GET') {
+    const mem = offline.getCachedSync(method, url);
+    if (mem !== undefined) {
+      next(req)
+        .pipe(
+          take(1),
+          timeout({ first: NET_TIMEOUT_MS }),
+          tap((event) => {
+            if (event instanceof HttpResponse && event.status >= 200 && event.status < 300) {
+              void offline.putCache(method, url, event.status, event.body);
+            }
+          }),
+          catchError((err: unknown) => {
+            if (isNetworkFailure(err)) offline.markOffline();
+            return throwError(() => err);
+          })
+        )
+        .subscribe({ error: () => undefined });
+      return of(new HttpResponse({ status: 200, body: mem }));
+    }
+  }
+
+  // Primera carga / mutación: timeout corto; si cuelga → modo offline local.
   return next(req).pipe(
+    timeout({ first: NET_TIMEOUT_MS }),
     tap((event) => {
       if (event instanceof HttpResponse && method === 'GET' && event.status >= 200 && event.status < 300) {
         void offline.putCache(method, url, event.status, event.body);
@@ -112,23 +168,11 @@ export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
       if (!isNetworkFailure(err)) {
         return throwError(() => err);
       }
-      offline.online$.next(false);
+      offline.markOffline();
       if (isMutation(method)) {
-        if (isServerOnlyMutation(url)) {
-          return throwError(() => err);
-        }
-        return from(offline.enqueue(method, url, body)).pipe(
-          switchMap(() => of(offline.syntheticSuccess(method, body)))
-        );
+        return offlineMutation$(offline, method, url, body);
       }
-      return from(offline.getCached(method, url)).pipe(
-        switchMap((cached) => {
-          if (cached !== null && cached !== undefined) {
-            return of(new HttpResponse({ status: 200, body: cached }));
-          }
-          return throwError(() => err);
-        })
-      );
+      return cachedGet$(offline, method, url, err);
     })
   );
 };

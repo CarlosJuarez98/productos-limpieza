@@ -1,16 +1,31 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../api.service';
 import { ClearableDirective } from '../../clearable.directive';
+import { ConfirmDialogService } from '../../confirm-dialog.service';
 import { PageAlertsComponent } from '../../page-alerts.component';
-import { InventarioItem } from '../../modelos';
+import { InventarioItem, PublicidadGaleriaItem } from '../../modelos';
 import { coincideBusqueda } from '../../buscar-texto.util';
 import {
+  GALERIA_LOCAL_SEMILLA,
+  publicidadSrcEstatico,
+} from '../../publicidad-galeria-local';
+import {
   armarTextoPublicidadWhatsApp,
+  compartirPublicidad,
   copiarTextoWhatsApp,
   enviarTextoWhatsApp,
 } from '../../ticket-whatsapp.util';
+
+type FotoGaleria = {
+  id: string;
+  titulo: string;
+  descripcion: string;
+  src: string;
+  textoShare: string;
+  eliminable: boolean;
+};
 
 @Component({
   selector: 'app-publicidad',
@@ -19,11 +34,23 @@ import {
   templateUrl: './publicidad.component.html',
   styleUrl: './publicidad.component.scss',
 })
-export class PublicidadComponent implements OnInit {
+export class PublicidadComponent implements OnInit, OnDestroy {
   error = '';
   ok = '';
   cargando = false;
   enviando = false;
+
+  /** Galería persistente (API). */
+  galeria: FotoGaleria[] = [];
+  cargandoGaleria = false;
+  subiendo = false;
+  borrandoId: string | null = null;
+  nuevoTitulo = '';
+  nuevoDesc = '';
+  /** Foto elegida para el envío (null = solo texto). */
+  fotoId: string | null = null;
+  private galeriaBust = Date.now();
+  private galeriaBlobUrls: string[] = [];
 
   productos: InventarioItem[] = [];
   filtro = '';
@@ -31,10 +58,170 @@ export class PublicidadComponent implements OnInit {
   seleccion = new Set<number>();
   texto = '';
 
-  constructor(private api: ApiService) {}
+  constructor(
+    private api: ApiService,
+    private confirmDlg: ConfirmDialogService
+  ) {}
 
   ngOnInit(): void {
+    this.cargarGaleria();
     this.cargar();
+  }
+
+  ngOnDestroy(): void {
+    this.limpiarGaleriaBlobs();
+  }
+
+  get fotoSeleccionada(): FotoGaleria | null {
+    if (!this.fotoId) return null;
+    return this.galeria.find((f) => f.id === this.fotoId) || null;
+  }
+
+  cargarGaleria(): void {
+    this.cargandoGaleria = true;
+    this.galeriaBust = Date.now();
+    this.limpiarGaleriaBlobs();
+    this.api.publicidadGaleria().subscribe({
+      next: (items) => {
+        this.aplicarGaleria(items || []);
+      },
+      error: () => {
+        // Offline / sin API: fotos del proyecto en /publicidad/…
+        this.aplicarGaleria(GALERIA_LOCAL_SEMILLA);
+      },
+    });
+  }
+
+  private aplicarGaleria(items: PublicidadGaleriaItem[]): void {
+    const lista = items.length ? items : GALERIA_LOCAL_SEMILLA;
+    this.galeria = lista.map((i) => this.fromApi(i));
+    this.cargandoGaleria = false;
+    // Solo hidratar subidas (archivo API); las estáticas ya viven en /publicidad/.
+    void this.hidratarGaleriaComoBlob(this.galeria.filter((f) => this.esSrcSubida(f.src)));
+  }
+
+  private fromApi(i: PublicidadGaleriaItem): FotoGaleria {
+    const url = this.mediaUrl(i.src || '');
+    const estatica = url.startsWith('/publicidad/');
+    return {
+      id: i.id,
+      titulo: i.titulo,
+      descripcion: i.descripcion || '',
+      // Cache-bust solo en subidas; estáticas del paquete no lo necesitan.
+      src: url ? (estatica ? url : `${url}?v=${this.galeriaBust}`) : '',
+      textoShare: i.textoShare || i.titulo,
+      eliminable: i.eliminable,
+    };
+  }
+
+  private mediaUrl(raw: string): string {
+    const s = (raw || '').trim();
+    const estatico = publicidadSrcEstatico(s);
+    if (estatico.startsWith('/publicidad/')) return estatico;
+    if (s.startsWith('/api/publicidad/galeria/archivo/')) return s.split('?')[0];
+    return s.split('?')[0];
+  }
+
+  private esSrcSubida(src: string): boolean {
+    const u = (src || '').split('?')[0];
+    return u.startsWith('/api/publicidad/galeria/archivo/');
+  }
+
+  /** Subidas del servidor → blob (Chrome a veces falla con la URL API). */
+  private async hidratarGaleriaComoBlob(fotos: FotoGaleria[]): Promise<void> {
+    if (!fotos.length) return;
+    await Promise.all(
+      fotos.map(async (f) => {
+        const url = (f.src || '').split('?')[0];
+        if (!url || url.startsWith('blob:') || url.startsWith('data:')) return;
+        if (url.startsWith('/publicidad/')) return;
+        try {
+          const res = await fetch(url, { cache: 'force-cache', credentials: 'same-origin' });
+          if (!res.ok) return;
+          const blob = await res.blob();
+          if (!blob.type.startsWith('image/') && blob.size < 32) return;
+          const obj = URL.createObjectURL(blob);
+          this.galeriaBlobUrls.push(obj);
+          f.src = obj;
+        } catch {
+          /* sin red: se queda la URL; si era estática ya no llega aquí */
+        }
+      })
+    );
+  }
+
+  private limpiarGaleriaBlobs(): void {
+    for (const u of this.galeriaBlobUrls) {
+      try {
+        URL.revokeObjectURL(u);
+      } catch {
+        /* ignore */
+      }
+    }
+    this.galeriaBlobUrls = [];
+  }
+
+  onFileInput(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) this.subir(file);
+  }
+
+  subir(file: File): void {
+    this.error = '';
+    this.ok = '';
+    this.subiendo = true;
+    this.api.subirPublicidadGaleria(file, this.nuevoTitulo, this.nuevoDesc).subscribe({
+      next: (item) => {
+        const nuevo = this.fromApi(item);
+        this.galeria = [nuevo, ...this.galeria];
+        void this.hidratarGaleriaComoBlob([nuevo]);
+        this.fotoId = nuevo.id;
+        this.nuevoTitulo = '';
+        this.nuevoDesc = '';
+        this.subiendo = false;
+        this.ok = 'Foto agregada a la galería';
+      },
+      error: (e: unknown) => {
+        this.subiendo = false;
+        this.error = this.msgError(e, 'No se pudo subir la imagen');
+      },
+    });
+  }
+
+  elegirFoto(f: FotoGaleria): void {
+    this.fotoId = this.fotoId === f.id ? null : f.id;
+  }
+
+  sinFoto(): void {
+    this.fotoId = null;
+  }
+
+  async borrarFoto(f: FotoGaleria, ev?: Event): Promise<void> {
+    ev?.stopPropagation();
+    if (!f.eliminable) return;
+    const ok = await this.confirmDlg.ask(`¿Quitar «${f.titulo}» de la galería?`, {
+      titulo: 'Quitar de la galería',
+      confirmarTexto: 'Quitar',
+      cancelarTexto: 'Cancelar',
+    });
+    if (!ok) return;
+    this.error = '';
+    this.ok = '';
+    this.borrandoId = f.id;
+    this.api.eliminarPublicidadGaleria(f.id).subscribe({
+      next: () => {
+        this.galeria = this.galeria.filter((x) => x.id !== f.id);
+        if (this.fotoId === f.id) this.fotoId = null;
+        this.borrandoId = null;
+        this.ok = 'Foto quitada de la galería';
+      },
+      error: (e: unknown) => {
+        this.borrandoId = null;
+        this.error = this.msgError(e, 'No se pudo borrar');
+      },
+    });
   }
 
   cargar(): void {
@@ -109,11 +296,31 @@ export class PublicidadComponent implements OnInit {
     }
     this.enviando = true;
     try {
-      const modo = await enviarTextoWhatsApp(this.texto);
-      this.ok =
-        modo === 'compartido'
-          ? 'Listo: texto enviado a WhatsApp.'
-          : 'Texto copiado · se abrió WhatsApp para pegarlo.';
+      const foto = this.fotoSeleccionada;
+      if (foto?.src) {
+        const { modo, automatico } = await compartirPublicidad(
+          foto.src,
+          foto.titulo,
+          this.texto,
+          undefined,
+          { pieContacto: true }
+        );
+        if (automatico) {
+          this.ok =
+            modo === 'compartido'
+              ? 'Listo: foto + mensaje en WhatsApp.'
+              : 'Foto descargada · texto copiado para pegar en WhatsApp.';
+        } else {
+          this.ok =
+            'Foto lista. En WhatsApp → «Añadir mensaje» y pega el texto (ya está copiado).';
+        }
+      } else {
+        const modo = await enviarTextoWhatsApp(this.texto);
+        this.ok =
+          modo === 'compartido'
+            ? 'Listo: texto enviado a WhatsApp.'
+            : 'Texto copiado · se abrió WhatsApp para pegarlo.';
+      }
     } catch {
       this.error = 'No se pudo abrir WhatsApp';
     } finally {
@@ -127,5 +334,10 @@ export class PublicidadComponent implements OnInit {
     const entero = Math.abs(n - Math.round(n)) < 0.005;
     const num = entero ? `$${Math.round(n)}` : `$${n.toFixed(2)}`;
     return p.vendePor === 'PIEZA' ? `${num}/pieza` : `${num}/litro`;
+  }
+
+  private msgError(e: unknown, fallback: string): string {
+    const err = e as { error?: { error?: string; message?: string }; message?: string };
+    return err?.error?.error || err?.error?.message || err?.message || fallback;
   }
 }

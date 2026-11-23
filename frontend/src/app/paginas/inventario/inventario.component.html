@@ -39,30 +39,31 @@
             </div>
           </label>
 
-          <div class="margen-wrap">
-            <button type="button" class="secondary margen-btn" (click)="toggleMenuMargenes($event)">
-              Márgenes
-            </button>
-          </div>
-
-          <div class="cols-wrap">
-            <button type="button" class="secondary cols-btn" (click)="toggleMenuColumnas($event)">
-              Columnas
-            </button>
-            @if (menuColumnas) {
-              <div class="cols-menu" (click)="$event.stopPropagation()">
-                @for (c of columnasOpcionales; track c.key) {
-                  <button
-                    type="button"
-                    class="col-toggle"
-                    [class.activo]="col(c.key)"
-                    (click)="toggleCol(c.key, $event)"
-                  >
-                    {{ c.label }}
-                  </button>
-                }
-              </div>
-            }
+          <div class="inv-toolbar-ops">
+            <div class="margen-wrap">
+              <button type="button" class="secondary margen-btn" (click)="toggleMenuMargenes($event)">
+                Márgenes
+              </button>
+            </div>
+            <div class="cols-wrap">
+              <button type="button" class="secondary cols-btn" (click)="toggleMenuColumnas($event)">
+                Columnas
+              </button>
+              @if (menuColumnas) {
+                <div class="cols-menu" (click)="$event.stopPropagation()">
+                  @for (c of columnasOpcionales; track c.key) {
+                    <button
+                      type="button"
+                      class="col-toggle"
+                      [class.activo]="col(c.key)"
+                      (click)="toggleCol(c.key, $event)"
+                    >
+                      {{ c.label }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
           </div>
         </div>
       </div>

@@ -1,4 +1,12 @@
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  HostListener,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -10,7 +18,7 @@ import { ClearableDirective } from '../../clearable.directive';
 import { SoloNumerosDirective } from '../../solo-numeros.directive';
 import { AjusteInventario, etiquetaPrecioUnidad, inferirDepartamento, InventarioItem, MargenConfig } from '../../modelos';
 import { PullRefreshService } from '../../pull-refresh.service';
-import { capturaEsMovil, PaginacionEstado, pageSizeDefault } from '../../paginacion.util';
+import { PaginacionEstado, pageSizeDefault } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
 import { FechaDmYPipe } from '../../fecha-dmy.pipe';
 import { FechaDiaComponent } from '../../fecha-dia.component';
@@ -76,7 +84,7 @@ const COLS_STORAGE = 'pl.inventario.columnas.v3';
   templateUrl: './inventario.component.html',
   styleUrl: './inventario.component.scss',
 })
-export class InventarioComponent implements OnInit, OnDestroy {
+export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('listaResultados') listaResultados?: ElementRef<HTMLElement>;
 
   items: InventarioItem[] = [];
@@ -103,10 +111,13 @@ export class InventarioComponent implements OnInit, OnDestroy {
   editando: InventarioItem | null = null;
   menuColumnas = false;
   menuMargenes = false;
-  /** Pocos por página para que el bloque + «Siguiente» quepan sin tanto scroll. */
-  pag = new PaginacionEstado<InventarioItem>(pageSizeDefault(5, 8));
+  /** Móvil: siempre 3. Escritorio: según alto de vista. */
+  pag = new PaginacionEstado<InventarioItem>(pageSizeDefault(3, 8));
   pagAjustes = new PaginacionEstado<AjusteInventario>(10);
   private resizeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Móvil: 3 si caben con el paginador a la vista; si no, 2. */
+  private readonly pageSizeMovilMax = 3;
+  private readonly pageSizeMovilMin = 2;
   ajustes: AjusteInventario[] = [];
   editandoAjuste: AjusteInventario | null = null;
   formAjuste: FormAjuste = this.formAjusteVacio();
@@ -181,6 +192,12 @@ export class InventarioComponent implements OnInit, OnDestroy {
     this.pullSub = this.pullRefresh.refresh$.subscribe(() => this.cargar());
   }
 
+  ngAfterViewInit(): void {
+    // Medir tras pintar toolbar/cards reales (3 o 2 + botón a la vista).
+    setTimeout(() => this.ajustarPageSizeVista(), 0);
+    setTimeout(() => this.ajustarPageSizeVista(), 120);
+  }
+
   ngOnDestroy(): void {
     this.pullSub?.unsubscribe();
     if (this.filtroTimer != null) clearTimeout(this.filtroTimer);
@@ -194,25 +211,51 @@ export class InventarioComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Cuántos productos caben con el paginador a la vista (móvil = cards;
-   * escritorio = filas de tabla). En móvil no forzar 4+: tapa el sticky.
+   * Móvil: 3 si caben con buscador + paginador; si no, 2.
+   * Escritorio: filas según alto.
    */
   private ajustarPageSizeVista(): void {
     if (typeof window === 'undefined') return;
-    const movil =
-      window.matchMedia('(max-width: 767px)').matches || capturaEsMovil();
+    const movil = window.matchMedia('(max-width: 767px)').matches;
+    const shell = this.listaResultados?.nativeElement;
+    if (shell) shell.style.minHeight = '';
+
+    if (!movil) {
+      const main = document.querySelector('main') as HTMLElement | null;
+      const alto = main?.clientHeight || window.innerHeight || 700;
+      const usable = Math.max(140, alto - 300);
+      const caben = Math.floor(usable / 48);
+      this.pag.setPageSize(Math.max(6, Math.min(12, caben || 8)));
+      return;
+    }
+
     const main = document.querySelector('main') as HTMLElement | null;
-    const alto = main?.clientHeight || window.innerHeight || 700;
-    // Título, buscador sticky, Márgenes/Columnas y barra Anterior/Siguiente.
-    const reserva = movil ? 290 : 300;
-    const usable = Math.max(140, alto - reserva);
-    // Card compacta: nombre + meta + precio/stock/acciones.
-    const altoItem = movil ? 128 : 48;
-    const caben = Math.floor(usable / altoItem);
-    const size = movil
-      ? Math.max(2, Math.min(5, caben || 2))
-      : Math.max(6, Math.min(12, caben));
-    this.pag.setPageSize(size);
+    const mainH = main?.clientHeight || window.innerHeight || 640;
+    const toolbar = shell?.querySelector('.toolbar-sticky-shell') as HTMLElement | null;
+    const pagEl = shell?.querySelector('.inv-paginador-fijo') as HTMLElement | null;
+    const title = document.querySelector('h2.page-title') as HTMLElement | null;
+    const toggle = document.getElementById('inv-lista-top');
+    const margenPanel = shell?.querySelector('.margen-panel') as HTMLElement | null;
+
+    const toolbarH =
+      (toolbar?.offsetHeight || 96) + (margenPanel?.offsetHeight || 0);
+    const pagH = Math.max(pagEl?.offsetHeight || 0, 72);
+    const arriba =
+      (title?.offsetHeight || 36) + (toggle?.offsetHeight || 48) + 12;
+    const usable = Math.max(120, mainH - arriba - toolbarH - pagH);
+
+    let cardStep = 108;
+    const sample = shell?.querySelector('.hist-cards > li:not(.vacio)') as HTMLElement | null;
+    if (sample && sample.offsetHeight > 40) {
+      cardStep = sample.offsetHeight + 8;
+    }
+
+    const caben = Math.floor(usable / cardStep);
+    const size =
+      caben >= this.pageSizeMovilMax ? this.pageSizeMovilMax : this.pageSizeMovilMin;
+    if (this.pag.pageSize !== size) {
+      this.pag.setPageSize(size);
+    }
   }
 
   @HostListener('document:click')
@@ -285,6 +328,7 @@ export class InventarioComponent implements OnInit, OnDestroy {
     event.stopPropagation();
     this.menuColumnas = false;
     this.menuMargenes = !this.menuMargenes;
+    setTimeout(() => this.ajustarPageSizeVista(), 0);
   }
 
   /** Columnas de datos visibles + acciones al final. */
@@ -642,6 +686,8 @@ export class InventarioComponent implements OnInit, OnDestroy {
     base.sort((a, b) => compararNombreNatural(a.nombre, b.nombre));
     this.filtrados = base;
     this.pag.setItems(this.filtrados, reset);
+    // Tras pintar cards, medir si caben 3 o solo 2 + botón.
+    setTimeout(() => this.ajustarPageSizeVista(), 0);
   }
 
   onFiltroTexto(value: string): void {

@@ -7,6 +7,149 @@
   margin-bottom: 0.85rem;
 }
 
+.panel-galeria {
+  margin-bottom: 0;
+}
+
+.galeria-upload {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 0.55rem 0.65rem;
+  align-items: end;
+  margin-bottom: 0.65rem;
+}
+
+.galeria-upload .campo {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.galeria-upload .campo input {
+  font-weight: 600;
+  color: var(--text);
+  min-height: 2.35rem;
+}
+
+.btn-subir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.35rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: var(--accent, #1d6f42);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  margin: 0;
+
+  &.busy {
+    opacity: 0.65;
+    pointer-events: none;
+  }
+}
+
+.foto-elegida {
+  margin: 0 0 0.65rem;
+}
+
+.galeria-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.65rem;
+}
+
+.galeria-vacia {
+  grid-column: 1 / -1;
+  margin: 0.35rem 0;
+}
+
+.galeria-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--line, #d5dde3) 80%, transparent);
+  border-radius: 0.75rem;
+  background: #fff;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &.sel {
+    border-color: var(--accent, #1d6f42);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #1d6f42) 28%, transparent);
+  }
+}
+
+.thumb-wrap {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  background: #eef3f0;
+}
+
+.thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.thumb-del {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 1.85rem;
+  height: 1.85rem;
+  min-height: 1.85rem;
+  padding: 0;
+  border-radius: 0.4rem;
+  border: 1px solid #f1c0c0;
+  background: rgba(255, 255, 255, 0.92);
+  color: #b42318;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.chip-sel {
+  position: absolute;
+  left: 0.35rem;
+  bottom: 0.35rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent, #1d6f42);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.galeria-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0 0.15rem 0.1rem;
+
+  strong {
+    font-size: 0.86rem;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .bloque-titulos {
   display: flex;
   flex-direction: column;
@@ -129,6 +272,20 @@
   .bloque-head {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .galeria-upload {
+    grid-template-columns: 1fr;
+  }
+
+  .btn-subir {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+
+  .galeria-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   /* Misma fila y mismo orden que escritorio: Regenerar · Copiar · WhatsApp. */
