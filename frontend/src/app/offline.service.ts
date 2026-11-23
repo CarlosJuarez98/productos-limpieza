@@ -40,6 +40,8 @@ export class OfflineService {
 
   private dbPromise: Promise<IDBDatabase> | null = null;
   private flushing = false;
+  /** Respuestas GET en RAM: offline sin esperar IndexedDB. */
+  private readonly memCache = new Map<string, unknown>();
   /** Http sin interceptors: evita ciclos y re-encolar al sincronizar. */
   private readonly rawHttp: HttpClient;
 
@@ -52,8 +54,9 @@ export class OfflineService {
     this.rawHttp = new HttpClient(backend);
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => this.zone.run(() => this.onOnline()));
-      window.addEventListener('offline', () => this.zone.run(() => this.online$.next(false)));
+      window.addEventListener('offline', () => this.zone.run(() => this.markOffline()));
       void this.refreshPendingCount();
+      void this.warmMemCache();
     }
   }
 
@@ -65,6 +68,23 @@ export class OfflineService {
     return this.pendingCount$.value;
   }
 
+  /** Marca sin red de inmediato (modo avión a veces deja navigator.onLine=true). */
+  markOffline(): void {
+    if (!this.online$.value) return;
+    this.online$.next(false);
+  }
+
+  markOnline(): void {
+    if (this.online$.value) return;
+    this.online$.next(true);
+  }
+
+  /** Lectura síncrona del cache en memoria (undefined = miss). */
+  getCachedSync<T = unknown>(method: string, url: string): T | undefined {
+    const key = `${this.currentUser()}::${this.cacheKey(method, url)}`;
+    if (!this.memCache.has(key)) return undefined;
+    return this.memCache.get(key) as T;
+  }
   currentUser(): string {
     const raw = this.auth.username || this.auth.usuario || 'anon';
     return String(raw).trim().toLowerCase() || 'anon';
@@ -75,19 +95,23 @@ export class OfflineService {
   }
 
   async getCached<T = unknown>(method: string, url: string): Promise<T | null> {
+    const mem = this.getCachedSync<T>(method, url);
+    if (mem !== undefined) return mem;
     const db = await this.db();
     const key = this.cacheKey(method, url);
     const user = this.currentUser();
     const row = await this.idbGet<CacheEntry>(db, STORE_CACHE, `${user}::${key}`);
     if (!row || row.user !== user) return null;
+    this.memCache.set(`${user}::${key}`, row.body);
     return row.body as T;
   }
 
   async putCache(method: string, url: string, status: number, body: unknown): Promise<void> {
     if (status < 200 || status >= 300) return;
-    const db = await this.db();
     const user = this.currentUser();
     const key = this.cacheKey(method, url);
+    this.memCache.set(`${user}::${key}`, body);
+    const db = await this.db();
     const entry: CacheEntry = {
       user,
       key,
@@ -108,14 +132,59 @@ export class OfflineService {
       label: this.labelFor(method, url),
       createdAt: Date.now(),
     };
-    const db = await this.db();
-    await this.idbPut(db, STORE_QUEUE, item.id, item);
+    // Primero UI/cache en memoria; IndexedDB en segundo plano no debe trabar el botón.
     await this.applyOptimisticCache(item);
-    await this.refreshPendingCount();
+    this.pendingCount$.next(this.pendingCount$.value + 1);
     this.lastMessage$.next(`Guardado: ${item.label}`);
+    void this.persistQueueItem(item);
     return item;
   }
 
+  /**
+   * Encola offline rápido: aplica cache en memoria ya, responde, y persiste IDB en fondo.
+   * Así el botón no espera disco y el historial sí ve el cambio.
+   */
+  async enqueueQuick(method: string, url: string, body: unknown): Promise<HttpResponse<unknown>> {
+    const item: OfflineQueueItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      user: this.currentUser(),
+      method: method.toUpperCase(),
+      url: this.normalizeUrl(url),
+      body: body ?? null,
+      label: this.labelFor(method, url),
+      createdAt: Date.now(),
+    };
+    await this.applyOptimisticCache(item);
+    this.pendingCount$.next(this.pendingCount$.value + 1);
+    this.lastMessage$.next(`Guardado: ${item.label}`);
+    void this.persistQueueItem(item);
+    return this.syntheticSuccess(method, body);
+  }
+
+  private async persistQueueItem(item: OfflineQueueItem): Promise<void> {
+    try {
+      const db = await this.db();
+      await this.idbPut(db, STORE_QUEUE, item.id, item);
+      await this.refreshPendingCount();
+    } catch {
+      /* el alta ya se reflejó en memoria */
+    }
+  }
+
+  /** Precarga cache IDB → RAM para lecturas offline síncronas. */
+  async warmMemCache(): Promise<void> {
+    try {
+      const db = await this.db();
+      const user = this.currentUser();
+      const all = await this.idbGetAll<CacheEntry>(db, STORE_CACHE);
+      for (const row of all) {
+        if (!row || row.user !== user || !row.key) continue;
+        this.memCache.set(`${user}::${row.key}`, row.body);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
   async listQueue(): Promise<OfflineQueueItem[]> {
     const db = await this.db();
     const user = this.currentUser();
@@ -202,7 +271,7 @@ export class OfflineService {
   }
 
   private onOnline(): void {
-    this.online$.next(true);
+    this.markOnline();
     void this.flush();
   }
 

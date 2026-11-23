@@ -6,6 +6,12 @@
     @if (sesionActual) {
       <p class="sesion-aviso">Ya hay sesión de <strong>{{ sesionActual }}</strong>. Entra de nuevo para cambiar de usuario.</p>
     }
+    @if (!enLinea) {
+      <p class="sesion-aviso offline-aviso">
+        Sin conexión. Usa el mismo usuario/contraseña de cuando entraste con Wi‑Fi.
+        La casilla «Recordarme» no afecta el modo offline.
+      </p>
+    }
 
     <label>
       Usuario

@@ -77,6 +77,43 @@ public class PublicidadGaleriaService {
       log.info("Galería Amorcas: manifiesto inicial en {}", manifestPath);
     } else {
       migrarUrlsMediaEstaticas();
+      migrarSemillaNoEliminable();
+    }
+  }
+
+  /** Piezas con staticSrc (sin file en uploads) no se borran del disco; no mostrar ×. */
+  private void migrarSemillaNoEliminable() throws IOException {
+    lock.lock();
+    try {
+      List<ManifestItem> items = leerManifest();
+      boolean changed = false;
+      List<ManifestItem> out = new ArrayList<>(items.size());
+      for (ManifestItem m : items) {
+        boolean esEstatica =
+            (m.file() == null || m.file().isBlank())
+                && m.staticSrc() != null
+                && !m.staticSrc().isBlank();
+        if (esEstatica && m.eliminable()) {
+          out.add(
+              new ManifestItem(
+                  m.id(),
+                  m.titulo(),
+                  m.descripcion(),
+                  m.file(),
+                  m.staticSrc(),
+                  m.textoShare(),
+                  false));
+          changed = true;
+        } else {
+          out.add(m);
+        }
+      }
+      if (changed) {
+        escribirManifest(out);
+        log.info("Galería Amorcas: piezas estáticas marcadas no eliminables");
+      }
+    } finally {
+      lock.unlock();
     }
   }
 
@@ -303,7 +340,7 @@ public class PublicidadGaleriaService {
 
   private static ManifestItem itemBase(
       String id, String titulo, String desc, String staticSrc, String share) {
-    return new ManifestItem(id, titulo, desc, null, staticSrc, share, true);
+    return new ManifestItem(id, titulo, desc, null, staticSrc, share, false);
   }
 
   /** Persistido en manifest.json */

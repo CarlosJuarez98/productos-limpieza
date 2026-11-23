@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -123,11 +123,15 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   private lastRenew = 0;
   /** Renueva en servidor como máximo cada 25 s si hay movimiento. */
   private readonly renewMs = 25_000;
+  private pullRaf = 0;
+  private pendingPullDist = 0;
+  private pendingPullListo = false;
+  private prefetchTimer: ReturnType<typeof setTimeout> | null = null;
   private onActividad = (): void => this.renovarSiHayActividad();
   private onVisibility = (): void => {
     if (document.visibilityState === 'hidden') {
       // Teclado abierto sin “Ir”: al salir/volver no deje sticky encima del menú.
-      this.blurCampoActivo();
+      this.zone.run(() => this.blurCampoActivo());
       return;
     }
     if (document.visibilityState === 'visible') {
@@ -146,6 +150,11 @@ export class AppComponent implements AfterViewInit, OnDestroy {
 
   get sesionActiva(): boolean {
     return !!this.usuarioActual;
+  }
+
+  /** Header / bottom-nav: solo fuera de /login (evita login + menú a la vez). */
+  get mostrarChrome(): boolean {
+    return this.sesionActiva && !this.esLogin;
   }
 
   get pullVisible(): boolean {
@@ -180,6 +189,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     private auth: AuthService,
     private offline: OfflineService,
     private api: ApiService,
+    private zone: NgZone,
     readonly appUpdate: AppUpdateService
   ) {
     this.actualizarEsLogin(this.router.url);
@@ -199,11 +209,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       this.actualizarEsLogin(e.urlAfterRedirects || e.url);
       // Instantáneo (sin “smooth”): arriba desde el primer frame.
       this.resetScrollAlInicio();
-      queueMicrotask(() => this.resetScrollAlInicio());
       requestAnimationFrame(() => this.resetScrollAlInicio());
-      setTimeout(() => this.resetScrollAlInicio(), 0);
-      setTimeout(() => this.resetScrollAlInicio(), 40);
-      setTimeout(() => this.resetScrollAlInicio(), 120);
       this.scrollActiveNavIntoView();
     });
     this.authSub = this.auth.authChanges$.subscribe((m) => {
@@ -211,13 +217,19 @@ export class AppComponent implements AfterViewInit, OnDestroy {
         ? m.displayName || m.username || null
         : null;
       if (m?.authenticated) {
-        this.esLogin = false;
-        this.prefetchParaOffline();
-        if (this.offline.online) void this.offline.flush();
+        // No forzar esLogin=false aquí: si aún estamos en /login, se vería
+        // el formulario + barra Ventas/Domicilio a la vez. La URL manda.
+        this.actualizarEsLogin(this.router.url);
+        void this.offline.warmMemCache();
+        // Offline: no prefetch ni flush; todo sale de cache local al instante.
+        if (this.offline.online) {
+          this.prefetchParaOffline();
+          void this.offline.flush();
+        }
       } else if (m && !m.authenticated) {
         this.masAbierto = false;
         this.esLogin = true;
-        // Los guards redirigen; aquí solo evitamos el blank “Cargando…” 
+        // Los guards redirigen; aquí solo evitamos el blank “Cargando…”
         // y no lanzamos otra navegación que cancele /login.
         const path = (this.router.url || '').split('?')[0];
         if (path !== '/login' && !path.startsWith('/login/')) {
@@ -255,42 +267,71 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   /** Cachea datos clave para poder operar sin red (todos los usuarios). */
   private prefetchParaOffline(): void {
     if (!this.offline.online) return;
+    if (this.prefetchTimer != null) {
+      clearTimeout(this.prefetchTimer);
+      this.prefetchTimer = null;
+    }
     const ignore = { error: () => undefined };
-    this.api.inventario().subscribe(ignore);
-    this.api.ventas().subscribe(ignore);
-    this.api.usoCasa().subscribe(ignore);
-    this.api.entradas().subscribe(ignore);
-    this.api.traspasos().subscribe(ignore);
-    this.api.personas().subscribe(ignore);
-    this.api.apartados().subscribe(ignore);
-    this.api.caja().subscribe(ignore);
-    this.api.producciones().subscribe(ignore);
-    this.api.recetas().subscribe(ignore);
-    this.api.ajustesInventario().subscribe(ignore);
-    this.api.pedidos().subscribe(ignore);
-    this.api.pedidosAbiertos().subscribe(ignore);
-    this.api.inversion().subscribe(ignore);
-    this.api.precios().subscribe(ignore);
-    this.api.margenes().subscribe(ignore);
+    // En celular + WiFi, 16 GETs a la vez saturan la red y traban botones.
+    const calls: Array<() => void> = [
+      () => this.api.inventario().subscribe(ignore),
+      () => this.api.ventas().subscribe(ignore),
+      () => this.api.caja().subscribe(ignore),
+      () => this.api.recetas().subscribe(ignore),
+      () => this.api.personas().subscribe(ignore),
+      () => this.api.pedidos().subscribe(ignore),
+      () => this.api.pedidosAbiertos().subscribe(ignore),
+      () => this.api.apartados().subscribe(ignore),
+      () => this.api.entradas().subscribe(ignore),
+      () => this.api.traspasos().subscribe(ignore),
+      () => this.api.usoCasa().subscribe(ignore),
+      () => this.api.producciones().subscribe(ignore),
+      () => this.api.ajustesInventario().subscribe(ignore),
+      () => this.api.inversion().subscribe(ignore),
+      () => this.api.precios().subscribe(ignore),
+      () => this.api.margenes().subscribe(ignore),
+      () => this.api.publicidadGaleria().subscribe(ignore),
+    ];
+    let i = 0;
+    const next = (): void => {
+      if (i >= calls.length || !this.offline.online) {
+        this.prefetchTimer = null;
+        return;
+      }
+      calls[i++]();
+      this.prefetchTimer = setTimeout(next, 180);
+    };
+    this.prefetchTimer = setTimeout(next, 250);
   }
 
   ngAfterViewInit(): void {
     this.mainEl = this.mainRef?.nativeElement ?? null;
-    document.addEventListener('wheel', this.onWheel, { passive: false, capture: true });
-    document.addEventListener('touchstart', this.onTouchStart, { passive: true, capture: true });
-    document.addEventListener('touchmove', this.onTouchMove, { passive: false, capture: true });
-    document.addEventListener('touchend', this.onTouchEnd, { passive: true, capture: true });
-    document.addEventListener('touchcancel', this.onTouchCancel, { passive: true, capture: true });
-    document.addEventListener('pointerdown', this.onActividad, { capture: true, passive: true });
-    document.addEventListener('keydown', this.onActividad, { capture: true, passive: true });
-    document.addEventListener('visibilitychange', this.onVisibility);
-    this.mainEl?.addEventListener('scroll', this.onMainScroll, { passive: true });
+    // Fuera de NgZone: touch/scroll/pointer no deben re-renderizar toda la app.
+    this.zone.runOutsideAngular(() => {
+      document.addEventListener('wheel', this.onWheel, { passive: false, capture: true });
+      document.addEventListener('touchstart', this.onTouchStart, { passive: true, capture: true });
+      document.addEventListener('touchmove', this.onTouchMove, { passive: false, capture: true });
+      document.addEventListener('touchend', this.onTouchEnd, { passive: true, capture: true });
+      document.addEventListener('touchcancel', this.onTouchCancel, { passive: true, capture: true });
+      document.addEventListener('pointerdown', this.onActividad, { capture: true, passive: true });
+      document.addEventListener('keydown', this.onActividad, { capture: true, passive: true });
+      document.addEventListener('visibilitychange', this.onVisibility);
+      this.mainEl?.addEventListener('scroll', this.onMainScroll, { passive: true });
+    });
 
     this.actualizarEsLogin(this.router.url);
     queueMicrotask(() => this.scrollActiveNavIntoView());
   }
 
   ngOnDestroy(): void {
+    if (this.prefetchTimer != null) {
+      clearTimeout(this.prefetchTimer);
+      this.prefetchTimer = null;
+    }
+    if (this.pullRaf) {
+      cancelAnimationFrame(this.pullRaf);
+      this.pullRaf = 0;
+    }
     document.removeEventListener('wheel', this.onWheel, true);
     document.removeEventListener('touchstart', this.onTouchStart, true);
     document.removeEventListener('touchmove', this.onTouchMove, true);
@@ -454,10 +495,23 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     }
 
     this.pullActivo = true;
-    this.pullDistancia = Math.min(120, dy * 0.55);
-    this.pullListo = this.pullDistancia >= this.pullUmbral;
+    this.pendingPullDist = Math.min(120, dy * 0.55);
+    this.pendingPullListo = this.pendingPullDist >= this.pullUmbral;
+    // Un solo re-render por frame (no en cada touchmove).
+    if (!this.pullRaf) {
+      this.pullRaf = requestAnimationFrame(() => {
+        this.pullRaf = 0;
+        const dist = this.pendingPullDist;
+        const listo = this.pendingPullListo;
+        if (this.pullDistancia === dist && this.pullListo === listo) return;
+        this.zone.run(() => {
+          this.pullDistancia = dist;
+          this.pullListo = listo;
+        });
+      });
+    }
     // Solo bloquear el scroll nativo cuando ya es claramente un pull-to-refresh.
-    if (this.pullDistancia > 36) {
+    if (this.pendingPullDist > 36) {
       ev.preventDefault();
     }
   };
@@ -472,11 +526,11 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       this.resetPull();
       return;
     }
-    const recargar = this.pullListo;
+    const recargar = this.pendingPullListo || this.pullListo;
     this.resetPull();
     if (recargar) {
       // Soft refresh: no location.reload() — conserva tickets / formularios.
-      this.pullRefresh.trigger();
+      this.zone.run(() => this.pullRefresh.trigger());
     }
   };
 
@@ -488,20 +542,38 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     this.pullActivo = false;
     this.pullInicioY = null;
     this.pullInicioX = null;
-    this.pullDistancia = 0;
-    this.pullListo = false;
+    this.pendingPullDist = 0;
+    this.pendingPullListo = false;
+    if (this.pullRaf) {
+      cancelAnimationFrame(this.pullRaf);
+      this.pullRaf = 0;
+    }
+    if (this.pullDistancia !== 0 || this.pullListo) {
+      this.zone.run(() => {
+        this.pullDistancia = 0;
+        this.pullListo = false;
+      });
+    } else {
+      this.pullDistancia = 0;
+      this.pullListo = false;
+    }
   }
 
   /** Solo pull si main (y scroll anidados) están arriba. */
   private contenidoEnTope(target: EventTarget | null): boolean {
     const main = this.mainEl;
     if (main && main.scrollTop > 0) return false;
+    // Evitar getComputedStyle en cada touchmove (muy caro en celular).
     let el = target as HTMLElement | null;
-    while (el && el !== document.documentElement) {
-      const style = getComputedStyle(el);
-      const oy = style.overflowY;
-      if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && el.scrollTop > 0) {
-        return false;
+    while (el && el !== document.documentElement && el !== main) {
+      if (
+        el.classList.contains('table-wrap') ||
+        el.classList.contains('hist-cards') ||
+        el.classList.contains('hist-tabla') ||
+        el.classList.contains('ticket') ||
+        el.classList.contains('mas-sheet')
+      ) {
+        if (el.scrollTop > 0) return false;
       }
       el = el.parentElement;
     }
