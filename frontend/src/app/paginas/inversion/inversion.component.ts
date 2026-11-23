@@ -70,6 +70,21 @@ export class InversionComponent implements OnInit {
     return Math.min(100, Math.round((ventas / inv) * 1000) / 10);
   }
 
+  /** Inventario + dinero + infra − deudas (si el API no trae el total, se arma aquí). */
+  get valorTraspaso(): number {
+    const d = this.data;
+    if (!d) return 0;
+    if (d.valorNegocioTraspaso != null && Number.isFinite(Number(d.valorNegocioTraspaso))) {
+      return Number(d.valorNegocioTraspaso);
+    }
+    const inv = Number(d.inventarioActualCosto) || 0;
+    const dinero = Number(d.dineroDisponible) || 0;
+    const infra = Number(d.totalInfraestructura) || 0;
+    const prestamos = Number(d.deudaPrestamosAdmin) || 0;
+    const proveedores = Number(d.deudaProveedores) || 0;
+    return Math.round((inv + dinero + infra - prestamos - proveedores) * 100) / 100;
+  }
+
   cargar(): void {
     this.api.inversion().subscribe({
       next: (d) => {
