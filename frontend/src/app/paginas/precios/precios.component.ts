@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../api.service';
 import { ClearableDirective } from '../../clearable.directive';
 import { InventarioItem, PrecioHistorico } from '../../modelos';
+import { coincideBusqueda } from '../../buscar-texto.util';
 import { FechaDmYPipe } from '../../fecha-dmy.pipe';
 import { PaginacionEstado } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
@@ -79,10 +80,10 @@ export class PreciosComponent implements OnInit, OnDestroy {
   }
 
   private rebuildListas(reset = false): void {
-    const q = this.filtro.trim().toLowerCase();
+    const q = this.filtro.trim();
     const list = !q
       ? this.productos
-      : this.productos.filter((p) => p.nombre.toLowerCase().includes(q));
+      : this.productos.filter((p) => coincideBusqueda(p.nombre, q));
 
     this.preciosActuales = [...list]
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
@@ -105,7 +106,7 @@ export class PreciosComponent implements OnInit, OnDestroy {
     const porProducto = new Map<number, PrecioHistorico[]>();
     for (const p of this.precios) {
       if (idsActuales.has(p.id)) continue;
-      if (q && !p.productoNombre.toLowerCase().includes(q)) continue;
+      if (q && !coincideBusqueda(p.productoNombre, q)) continue;
       const items = porProducto.get(p.productoId) ?? [];
       items.push(p);
       porProducto.set(p.productoId, items);

@@ -412,6 +412,16 @@ export interface InversionResumen {
   gananciaBruta: number;
   /** % sobre ventas. */
   margenPorcentaje: number;
+  /** Stock actual × precio de compra. */
+  inventarioActualCosto?: number;
+  /** Efectivo de caja + banco. */
+  dineroDisponible?: number;
+  /** Deuda a admin (préstamos). */
+  deudaPrestamosAdmin?: number;
+  /** Saldo pendiente con proveedores. */
+  deudaProveedores?: number;
+  /** Estimado para traspasar el negocio. */
+  valorNegocioTraspaso?: number;
   items: InversionItem[];
 }
 

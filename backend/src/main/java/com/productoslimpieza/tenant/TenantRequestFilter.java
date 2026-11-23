@@ -12,7 +12,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Fija el tenant de la sesión HTTP (admin / mama). */
+/** Fija el tenant de la sesión HTTP (admin / mama / eloisa). */
 @Component
 @Order(Ordered.LOWEST_PRECEDENCE - 20)
 public class TenantRequestFilter extends OncePerRequestFilter {

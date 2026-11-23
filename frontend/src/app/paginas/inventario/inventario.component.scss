@@ -72,6 +72,22 @@ h3 {
   font-weight: 700;
 }
 
+.inv-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.25rem 0.35rem;
+  margin: -0.05rem 0 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.inv-card-meta .meta-sep {
+  opacity: 0.55;
+}
+
 .inv-card-resumen {
   display: flex;
   flex-wrap: wrap;
@@ -127,6 +143,60 @@ h3 {
   max-width: 100%;
   margin-top: 0 !important;
   overflow: hidden;
+}
+
+.inv-lista-shell {
+  display: flex;
+  flex-direction: column;
+  /* Solo escritorio: empuja el paginador al pie sin hueco enorme en móvil. */
+  min-height: min(68vh, calc(100dvh - 11.5rem));
+}
+
+.inv-paginador-fijo {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  flex: 0 0 auto;
+  margin: auto -0.15rem 0;
+  padding: 0.45rem 0.35rem 0.35rem;
+  background: color-mix(in srgb, var(--panel, #fff) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 14px color-mix(in srgb, #000 6%, transparent);
+}
+
+.inv-paginador-fijo app-paginador {
+  display: block;
+}
+
+.inv-paginador-fijo ::ng-deep .paginador {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (max-width: 767px) {
+  .inv-lista-shell {
+    min-height: 0;
+  }
+
+  .inv-paginador-fijo {
+    /* Pegado al flujo (sin margin-top:auto → sin vacío gigante). */
+    position: sticky;
+    bottom: 0;
+    margin: 0.4rem -0.35rem 0;
+    padding: 0.4rem 0.35rem 0.3rem;
+    background: color-mix(in srgb, #f4fbfd 92%, #fff);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 -4px 12px color-mix(in srgb, #000 5%, transparent);
+  }
+
+  .hist-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin-top: 0.35rem;
+  }
 }
 
 .panel-lista {
@@ -1219,12 +1289,53 @@ input[readonly] {
 }
 @media (max-width: 767px) {
   .hist-cards > li {
-    border-radius: 1.05rem;
+    border-radius: 0.9rem;
+    padding: 0.7rem 0.75rem;
   }
 
   .hist-cards .item-motivo {
     font-family: var(--font-display);
-    font-size: 1.05rem;
+    font-size: 1rem;
+    margin-bottom: 0.35rem;
+    line-height: 1.25;
+  }
+
+  .hist-cards .item-fila {
+    align-items: flex-start;
+    gap: 0.4rem 0.5rem;
+  }
+
+  .inv-card-resumen {
+    flex: 1 1 auto;
+    gap: 0.35rem 0.55rem;
+  }
+
+  .inv-card-resumen strong {
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    line-height: 1.15;
+  }
+
+  .stock-pill {
+    font-size: 0.78rem;
+    padding: 0.2rem 0.55rem;
+  }
+
+  .hist-cards .acciones {
+    margin-left: auto;
+  }
+
+  .hist-cards .card-cols {
+    gap: 0.3rem 0.55rem;
+    margin-top: 0.45rem;
+  }
+
+  .hist-cards .card-cols dt {
+    font-size: 0.72rem;
+  }
+
+  .hist-cards .card-cols dd {
+    font-size: 0.88rem;
   }
 
   .toolbar-lista .buscar input,
@@ -1242,10 +1353,5 @@ input[readonly] {
   .buscar-ir {
     min-height: 2.75rem;
     border-radius: 999px;
-  }
-
-  .inv-card-resumen strong {
-    font-family: var(--font-display);
-    font-size: 1.15rem;
   }
 }

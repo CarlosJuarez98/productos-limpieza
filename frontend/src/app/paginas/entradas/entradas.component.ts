@@ -310,6 +310,25 @@ export class EntradasComponent implements OnInit, OnDestroy {
     return Math.abs(suma - prod) < 0.00015;
   }
 
+  get faltanteFormula(): number {
+    const prod = this.num(this.formReceta.cantidadProducto);
+    if (prod <= 0) return 0;
+    const suma = this.num(this.formReceta.cantidadAgua) + this.totalInsumosFormula();
+    return Math.round((prod - suma) * 100) / 100;
+  }
+
+  get tituloFormFormula(): string {
+    if (this.editandoRecetaId != null) return 'Editar fórmula';
+    return 'Nueva fórmula';
+  }
+
+  get formRecetaTieneDatos(): boolean {
+    const f = this.formReceta;
+    if (f.productoResultadoId != null) return true;
+    if (this.num(f.cantidadProducto) > 0 || this.num(f.cantidadAgua) > 0) return true;
+    return f.insumos.some((i) => i.productoInsumoId != null || this.num(i.cantidad) > 0);
+  }
+
   cancelarEdicionRecetas(): void {
     this.recetasAbierta = false;
     this.prepVista = 'preparar';
@@ -359,6 +378,9 @@ export class EntradasComponent implements OnInit, OnDestroy {
     this.altaInsumoIndex = null;
     this.errorRecetas = '';
     this.okRecetas = '';
+    queueMicrotask(() => {
+      document.getElementById('formulas-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   editarFormula(r: Receta): void {
@@ -379,6 +401,9 @@ export class EntradasComponent implements OnInit, OnDestroy {
     this.altaProductoPara = null;
     this.altaInsumoIndex = null;
     this.errorRecetas = '';
+    queueMicrotask(() => {
+      document.getElementById('formulas-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   agregarInsumoFormula(): void {
@@ -393,6 +418,41 @@ export class EntradasComponent implements OnInit, OnDestroy {
   abrirAltaProducto(para: 'resultado' | 'insumo', index?: number): void {
     this.altaProductoPara = para;
     this.altaInsumoIndex = para === 'insumo' ? (index ?? 0) : null;
+    this.errorRecetas = '';
+    const enfocar = (): boolean => {
+      const el = document.getElementById('alta-producto-formula');
+      if (!el) return false;
+      this.scrollAltaProductoVisible(el);
+      const nombre = el.querySelector(
+        'input[name$="Nombre"], input[type="text"]'
+      ) as HTMLInputElement | null;
+      // En móvil el focus abre el teclado y empuja el scroll; solo foco en escritorio.
+      const movil =
+        typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+      if (!movil) nombre?.focus?.();
+      return true;
+    };
+    setTimeout(() => {
+      if (!enfocar()) setTimeout(enfocar, 80);
+    }, 0);
+  }
+
+  /** Baja lo justo para ver el alta, sin centrar (en móvil centrar se pasa de largo). */
+  private scrollAltaProductoVisible(el: HTMLElement): void {
+    const main = document.querySelector('main') as HTMLElement | null;
+    if (!main) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    const mainRect = main.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const margen = 12;
+    if (elRect.top >= mainRect.top + margen && elRect.bottom <= mainRect.bottom - margen) {
+      return; // ya cabe en pantalla
+    }
+    const y =
+      elRect.top - mainRect.top + main.scrollTop - margen;
+    main.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
   }
 
   onProductoCreadoFormula(item: InventarioItem): void {

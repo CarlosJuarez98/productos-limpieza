@@ -70,6 +70,48 @@
     </div>
 
     @if (ultimo || lineas.length) {
+      @if (totalLineas > 0) {
+        <div class="surtir-resumen-cards">
+          <div class="aprox-proveedor" role="status" aria-live="polite">
+            <div class="aprox-proveedor-main">
+              <span class="aprox-proveedor-etiq">Aprox. a pagar al proveedor</span>
+              <strong class="aprox-proveedor-monto">${{ aproxPagarProveedor | number: '1.2-2' }}</strong>
+            </div>
+            <p class="aprox-proveedor-nota muted">
+              Según precios de compra actuales · {{ totalLineas }} producto{{ totalLineas === 1 ? '' : 's' }}
+              @if (filtroDepto === 'limpieza') {
+                (limpieza)
+              } @else if (filtroDepto === 'jarceria') {
+                (jarcería)
+              }
+              @if (lineasSinPrecioCompra > 0) {
+                · {{ lineasSinPrecioCompra }} sin precio en catálogo (no suman)
+              }
+            </p>
+          </div>
+          <button
+            type="button"
+            class="llego-mercancia-card"
+            (click)="irALlegoMercancia()"
+          >
+            <span class="aprox-proveedor-etiq">1. ¿Llegó la mercancía?</span>
+            <strong class="llego-mercancia-valor">
+              @if (pedidosAbiertos.length > 0) {
+                {{ pedidosAbiertos.length }} pedido{{ pedidosAbiertos.length === 1 ? '' : 's' }} por surtir
+              } @else {
+                Registra el pedido y captura aquí
+              }
+            </strong>
+            <span class="aprox-proveedor-nota muted">
+              @if (pedidosAbiertos.length > 0) {
+                Abre el pedido abajo y anota lo recibido / precios reales
+              } @else {
+                Después de «Registrar pedido», captura la llegada abajo
+              }
+            </span>
+          </button>
+        </div>
+      }
       @if (avisoBaston; as ab) {
         <div class="aviso-baston" role="status">
           <p>
@@ -85,47 +127,50 @@
         <summary>
           <span class="alta-manual-tit">Agregar producto a mano</span>
         </summary>
-        <div class="alta-manual-fila">
-          <label class="campo producto-campo">
-            Producto
-            <app-producto-autocomplete
-              [productos]="productos"
-              [productoId]="altaProductoId"
-              inputName="altaSurtirProd"
-              placeholder="Busca en inventario…"
-              mostrarExtra="stock"
-              [enterAvanza]="true"
-              (productoIdChange)="altaProductoId = $event"
-            />
-          </label>
-          <div class="campo">
-            <span class="campo-etiq">Pedir</span>
-            <div class="pedir-stepper">
-              <div class="pedir-stepper-core">
-                <button type="button" class="stepper-btn" (click)="ajustarAltaCantidad(-1); $event.stopPropagation()" aria-label="Bajar 1">−</button>
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  appSoloNumeros="decimal"
-                  [(ngModel)]="altaCantidad"
-                  name="altaSurtirCant"
-                  placeholder="0"
-                />
-                <button type="button" class="stepper-btn" (click)="ajustarAltaCantidad(1); $event.stopPropagation()" aria-label="Subir 1">+</button>
+        @if (!altaNuevoProducto) {
+          <div class="alta-manual-fila">
+            <label class="campo producto-campo">
+              Producto
+              <app-producto-autocomplete
+                [productos]="productos"
+                [productoId]="altaProductoId"
+                inputName="altaSurtirProd"
+                placeholder="Busca en inventario…"
+                mostrarExtra="stock"
+                [enterAvanza]="true"
+                (productoIdChange)="altaProductoId = $event"
+              />
+            </label>
+            <div class="campo">
+              <span class="campo-etiq">Pedir</span>
+              <div class="pedir-stepper">
+                <div class="pedir-stepper-core">
+                  <button type="button" class="stepper-btn" (click)="ajustarAltaCantidad(-1); $event.stopPropagation()" aria-label="Bajar 1">−</button>
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    appSoloNumeros="decimal"
+                    [(ngModel)]="altaCantidad"
+                    name="altaSurtirCant"
+                    placeholder="0"
+                  />
+                  <button type="button" class="stepper-btn" (click)="ajustarAltaCantidad(1); $event.stopPropagation()" aria-label="Subir 1">+</button>
+                </div>
               </div>
             </div>
+            <button type="button" (click)="agregarManual()">Agregar</button>
+            <button type="button" class="secondary" (click)="abrirAltaProductoNuevo(altaManualDet)">
+              + Nuevo
+            </button>
           </div>
-          <button type="button" (click)="agregarManual()">Agregar</button>
-          <button type="button" class="secondary" (click)="abrirAltaProductoNuevo(altaManualDet)">
-            {{ altaNuevoProducto ? 'Cerrar nuevo' : '+ Nuevo' }}
-          </button>
-        </div>
-        @if (altaNuevoProducto) {
-          <div class="alta-nuevo-en-surtir">
-            <p class="muted">
-              Solo nombre y cuánto pedir. Queda en el pedido como «nuevo».
-              Si llega, al guardar lo recibido pones importe, menudeo (mín–máx) y mayoreo → ahí sí entra al inventario completo.
-            </p>
+        } @else {
+          <div class="alta-nuevo-en-surtir alta-nuevo-panel">
+            <div class="alta-nuevo-cab">
+              <strong>Producto nuevo</strong>
+              <button type="button" class="secondary mini" (click)="abrirAltaProductoNuevo(altaManualDet)">
+                Cancelar
+              </button>
+            </div>
             <div class="alta-nuevo-fila">
               <label class="campo producto-campo">
                 Nombre
@@ -137,6 +182,23 @@
                   placeholder="Ej. Fabuloso nuevo aroma…"
                 />
               </label>
+              <div class="campo campo-pedir-nuevo">
+                <span class="campo-etiq">Pedir</span>
+                <div class="pedir-stepper">
+                  <div class="pedir-stepper-core">
+                    <button type="button" class="stepper-btn" (click)="ajustarAltaCantidad(-1); $event.stopPropagation()" aria-label="Bajar 1">−</button>
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      appSoloNumeros="decimal"
+                      [(ngModel)]="altaCantidad"
+                      name="altaSurtirCantNuevo"
+                      placeholder="0"
+                    />
+                    <button type="button" class="stepper-btn" (click)="ajustarAltaCantidad(1); $event.stopPropagation()" aria-label="Subir 1">+</button>
+                  </div>
+                </div>
+              </div>
               <label class="campo">
                 Se vende por
                 <select [(ngModel)]="altaNuevoVendePor" name="altaNuevoVp">
@@ -474,7 +536,7 @@
 }
 </div>
 
-<section class="panel lista-grupo">
+<section class="panel lista-grupo" id="surtir-pedidos-registrados">
   <h3 class="panel-titulo">Pedidos registrados</h3>
 
   @if (deudaTotal > 0.009) {
@@ -610,48 +672,45 @@
             @if (p.estado !== 'CERRADO') {
             <div class="alta-manual alta-en-pedido">
               <p class="alta-manual-tit">Agregar producto a este pedido</p>
-              <p class="muted hint-inline">
-                Extra del proveedor sin abrir otro pedido. Si es nuevo, usa «+ Nuevo».
-              </p>
-              <div class="alta-manual-fila">
-                <label class="campo producto-campo">
-                  Producto
-                  <app-producto-autocomplete
-                    [productos]="productos"
-                    [productoId]="altaPedidoProductoId"
-                    [inputName]="'altaPed' + p.id"
-                    placeholder="Oferta o extra…"
-                    mostrarExtra="stock"
-                    [enterAvanza]="true"
-                    (productoIdChange)="altaPedidoProductoId = $event"
-                  />
-                </label>
-                <label class="campo">
-                  Cantidad
-                  <input
-                    type="text"
-                    inputmode="numeric"
-                    appSoloNumeros="enteros"
-                    appClearable
-                    [(ngModel)]="altaPedidoCantidad"
-                    [name]="'altaPedCant' + p.id"
-                    placeholder=""
-                  />
-                </label>
-                <button type="button" class="secondary" (click)="agregarItemAPedido()">Agregar</button>
-                <button
-                  type="button"
-                  class="secondary"
-                  (click)="altaPedidoNuevo = !altaPedidoNuevo"
-                >
-                  {{ altaPedidoNuevo ? 'Cerrar nuevo' : '+ Nuevo' }}
-                </button>
-              </div>
-              @if (altaPedidoNuevo) {
-                <div class="alta-nuevo-en-surtir">
-                  <p class="muted">
-                    Solo nombre y cantidad. El precio de compra lo pones al capturar lo recibido.
-                  </p>
+              @if (!altaPedidoNuevo) {
+                <div class="alta-manual-fila">
+                  <label class="campo producto-campo">
+                    Producto
+                    <app-producto-autocomplete
+                      [productos]="productos"
+                      [productoId]="altaPedidoProductoId"
+                      [inputName]="'altaPed' + p.id"
+                      placeholder="Oferta o extra…"
+                      mostrarExtra="stock"
+                      [enterAvanza]="true"
+                      (productoIdChange)="altaPedidoProductoId = $event"
+                    />
+                  </label>
+                  <label class="campo">
+                    Cantidad
+                    <input
+                      type="text"
+                      inputmode="numeric"
+                      appSoloNumeros="enteros"
+                      appClearable
+                      [(ngModel)]="altaPedidoCantidad"
+                      [name]="'altaPedCant' + p.id"
+                      placeholder=""
+                    />
+                  </label>
+                  <button type="button" class="secondary" (click)="agregarItemAPedido()">Agregar</button>
+                  <button type="button" class="secondary" (click)="altaPedidoNuevo = true">
+                    + Nuevo
+                  </button>
+                </div>
+              } @else {
+                <div class="alta-nuevo-en-surtir alta-nuevo-panel">
+                  <div class="alta-nuevo-cab">
+                    <strong>Producto nuevo</strong>
+                    <button type="button" class="secondary mini" (click)="altaPedidoNuevo = false; altaPedidoNuevoNombre = ''">
+                      Cancelar
+                    </button>
+                  </div>
                   <div class="alta-nuevo-fila">
                     <label class="campo producto-campo">
                       Nombre
@@ -661,6 +720,18 @@
                         [(ngModel)]="altaPedidoNuevoNombre"
                         [name]="'altaPedNuevoNom' + p.id"
                         placeholder="Ej. Escoba nueva…"
+                      />
+                    </label>
+                    <label class="campo campo-pedir-nuevo">
+                      Cantidad
+                      <input
+                        type="text"
+                        inputmode="numeric"
+                        appSoloNumeros="enteros"
+                        appClearable
+                        [(ngModel)]="altaPedidoCantidad"
+                        [name]="'altaPedCantNuevo' + p.id"
+                        placeholder="0"
                       />
                     </label>
                     <label class="campo">
@@ -686,21 +757,34 @@
 
             <div class="paso-bloque">
               <p class="alta-manual-tit">1. ¿Llegó la mercancía?</p>
-              <div class="cuenta-recibo">
-                <p class="total-cuenta">
-                  Cuenta proveedor
-                  <strong>${{ totalCuentaRecibo() | number: '1.2-2' }}</strong>
-                </p>
-                @if (resumenCambioPrecios.subio > 0 || resumenCambioPrecios.bajo > 0) {
-                  <p class="cuenta-cambios muted">
-                    @if (resumenCambioPrecios.subio > 0) {
-                      <span class="cambio-pill subio">{{ resumenCambioPrecios.subio }} subió</span>
-                    }
-                    @if (resumenCambioPrecios.bajo > 0) {
-                      <span class="cambio-pill bajo">{{ resumenCambioPrecios.bajo }} bajó</span>
+              <div class="surtir-resumen-cards surtir-resumen-cards-recepcion">
+                <div class="aprox-proveedor" role="status">
+                  <div class="aprox-proveedor-main">
+                    <span class="aprox-proveedor-etiq">Aprox. (precios compra)</span>
+                    <strong class="aprox-proveedor-monto">${{ aproxPagarPedido(p) | number: '1.2-2' }}</strong>
+                  </div>
+                  <p class="aprox-proveedor-nota muted">
+                    Pedido × compra del catálogo · referencia al crear
+                  </p>
+                </div>
+                <div class="aprox-proveedor llego-cuenta-card" role="status" aria-live="polite">
+                  <div class="aprox-proveedor-main">
+                    <span class="aprox-proveedor-etiq">Cuenta proveedor</span>
+                    <strong class="aprox-proveedor-monto">${{ totalCuentaRecibo() | number: '1.2-2' }}</strong>
+                  </div>
+                  <p class="aprox-proveedor-nota muted">
+                    Lo capturado con precios reales
+                    @if (resumenCambioPrecios.subio > 0 || resumenCambioPrecios.bajo > 0) {
+                      ·
+                      @if (resumenCambioPrecios.subio > 0) {
+                        <span class="cambio-pill subio">{{ resumenCambioPrecios.subio }} subió</span>
+                      }
+                      @if (resumenCambioPrecios.bajo > 0) {
+                        <span class="cambio-pill bajo">{{ resumenCambioPrecios.bajo }} bajó</span>
+                      }
                     }
                   </p>
-                }
+                </div>
               </div>
             <div class="table-wrap hist-tabla">
               <table class="tabla-recibos">

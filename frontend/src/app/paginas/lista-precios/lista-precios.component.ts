@@ -5,6 +5,7 @@ import ExcelJS from 'exceljs';
 import { ApiService } from '../../api.service';
 import { ClearableDirective } from '../../clearable.directive';
 import { InventarioItem } from '../../modelos';
+import { coincideBusqueda } from '../../buscar-texto.util';
 import { PaginacionEstado } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
 
@@ -95,8 +96,8 @@ export class ListaPreciosComponent implements OnInit, OnDestroy {
   }
 
   private rebuildFiltrados(reset = false): void {
-    const q = this.filtro.trim().toLowerCase();
-    this.filtrados = !q ? this.items : this.items.filter((i) => i.nombre.toLowerCase().includes(q));
+    const q = this.filtro.trim();
+    this.filtrados = !q ? this.items : this.items.filter((i) => coincideBusqueda(i.nombre, q));
     this.pag.setItems(this.filtrados, reset);
   }
 

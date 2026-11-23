@@ -46,7 +46,7 @@ public class DataNormalizeRunner implements ApplicationRunner {
   private static final Logger log = LoggerFactory.getLogger(DataNormalizeRunner.class);
   private static final ZoneId ZONA = ZoneId.of("America/Mexico_City");
   private static final BigDecimal FONDO_POST_CORTE = new BigDecimal("200.00");
-  private static final List<String> TENANTS = List.of("mama", "admin");
+  private static final List<String> TENANTS = List.of("mama", "admin", "eloisa");
 
   private final VentaRepository ventaRepo;
   private final ApartadoRepository apartadoRepo;

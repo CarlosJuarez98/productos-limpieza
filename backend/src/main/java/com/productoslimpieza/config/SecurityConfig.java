@@ -49,6 +49,12 @@ public class SecurityConfig {
   @Value("${app.auth.mama.password:1Mama23}")
   private String mamaPass;
 
+  @Value("${app.auth.eloisa.username:eloisa}")
+  private String eloisaUser;
+
+  @Value("${app.auth.eloisa.password:1Eloisa23}")
+  private String eloisaPass;
+
   @Value("${app.auth.overrides-file}")
   private String overridesFile;
 
@@ -67,6 +73,8 @@ public class SecurityConfig {
     String adminPlain =
         AuthPasswordOverrides.resolvePassword(adminUser, adminPass, overrides);
     String mamaPlain = AuthPasswordOverrides.resolvePassword(mamaUser, mamaPass, overrides);
+    String eloisaPlain =
+        AuthPasswordOverrides.resolvePassword(eloisaUser, eloisaPass, overrides);
     UserDetails admin = User.withUsername(adminUser.trim().toLowerCase())
         .password(encoder.encode(adminPlain))
         .roles("ADMIN")
@@ -75,7 +83,11 @@ public class SecurityConfig {
         .password(encoder.encode(mamaPlain))
         .roles("ADMIN")
         .build();
-    return new InMemoryUserDetailsManager(admin, mama);
+    UserDetails eloisa = User.withUsername(eloisaUser.trim().toLowerCase())
+        .password(encoder.encode(eloisaPlain))
+        .roles("ADMIN")
+        .build();
+    return new InMemoryUserDetailsManager(admin, mama, eloisa);
   }
 
   @Bean

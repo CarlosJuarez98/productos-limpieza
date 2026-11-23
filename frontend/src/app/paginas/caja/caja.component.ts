@@ -73,6 +73,7 @@ export class CajaComponent implements OnInit, OnDestroy {
   /** Efectivo que queda en el cajón al cerrar; el resto se puede apartar. */
   fondoQueDejas: number | null = 200;
   guardandoPeriodo = false;
+  guardandoFechas = false;
   mov = {
     fecha: this.hoyLocal(),
     tipo: 'RETIRO' as TipoMovimientoCaja,
@@ -140,9 +141,26 @@ export class CajaComponent implements OnInit, OnDestroy {
     return this.caja?.fechaInicio || this.config.fechaInicio || null;
   }
 
-  /** No permitir fechas futuras en calendarios de caja. */
+  /** Movimientos: no permitir fechas futuras. */
   get fechaMax(): string {
     return this.hoyLocal();
+  }
+
+  /** Fin del periodo: se puede planear unos días adelante (p. ej. domingo). */
+  get fechaMaxPlan(): string {
+    return this.sumarDias(this.hoyLocal(), 14);
+  }
+
+  /** Cuántos días cubre el rango inicio→fin (inclusive). */
+  textoDiasPeriodo(desde: string, hasta: string): string {
+    if (!desde || !hasta || hasta < desde) return '';
+    const [y1, m1, d1] = desde.split('-').map(Number);
+    const [y2, m2, d2] = hasta.split('-').map(Number);
+    const a = new Date(y1, m1 - 1, d1);
+    const b = new Date(y2, m2 - 1, d2);
+    const dias = Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
+    if (dias <= 1) return '1 día';
+    return `${dias} días`;
   }
 
   private asegurarFechaMovValida(): void {
@@ -388,6 +406,14 @@ export class CajaComponent implements OnInit, OnDestroy {
     return Math.max(0, Math.round((contado - this.fondoSiguiente) * 100) / 100);
   }
 
+  get puedeGuardarFechas(): boolean {
+    if (this.guardandoFechas || this.guardandoPeriodo) return false;
+    if (!this.config.fechaInicio || !this.config.fechaFin) return false;
+    if (this.config.fechaFin < this.config.fechaInicio) return false;
+    if (this.config.fechaFin > this.fechaMaxPlan) return false;
+    return true;
+  }
+
   get puedeGuardarPeriodo(): boolean {
     if (this.guardandoPeriodo || !this.config.fechaFin || !this.config.fechaInicio) return false;
     if (this.config.fechaFin > this.hoyLocal()) return false;
@@ -401,7 +427,7 @@ export class CajaComponent implements OnInit, OnDestroy {
     if (!this.config.fechaFin) return 'Guardar corte de caja';
     const cortes = this.caja?.fechasCorte || [];
     if (cortes.includes(this.config.fechaFin)) return 'Corte cerrado';
-    if (this.config.fechaFin > this.hoyLocal()) return 'Fecha fin inválida';
+    if (this.config.fechaFin > this.hoyLocal()) return 'Aplica el fin o espera esa fecha';
     return 'Guardar corte de caja';
   }
 
@@ -411,8 +437,8 @@ export class CajaComponent implements OnInit, OnDestroy {
         this.caja = c;
         this.ultimoCorte = c.fechaUltimoCorte || (c.fechaInicio ? this.sumarDias(c.fechaInicio, -1) : '');
         const hoy = this.hoyLocal();
-        let fechaFin = c.fechaFin ?? hoy;
-        if (fechaFin > hoy) fechaFin = hoy;
+        // Conserva fin planeado (puede ser futuro). Si no hay, sugiere hoy.
+        const fechaFin = c.fechaFin || hoy;
         this.config = {
           fechaInicio: c.fechaInicio ?? '',
           fechaFin,
@@ -425,14 +451,42 @@ export class CajaComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Solo fija el tope del periodo (sin cerrar corte). */
+  guardarFechasPeriodo(): void {
+    if (!this.puedeGuardarFechas) return;
+    this.error = '';
+    this.ok = '';
+    this.guardandoFechas = true;
+    this.api
+      .actualizarCajaConfig({
+        fechaInicio: this.config.fechaInicio || undefined,
+        fechaFin: this.config.fechaFin || undefined,
+        fondoInicial: this.config.fondoInicial,
+      })
+      .subscribe({
+        next: () => {
+          this.guardandoFechas = false;
+          const dias = this.textoDiasPeriodo(this.config.fechaInicio, this.config.fechaFin);
+          this.ok =
+            this.config.fechaFin > this.hoyLocal()
+              ? `Periodo de ${dias} (${this.config.fechaInicio} → ${this.config.fechaFin}): productos suman hasta hoy; al cortar en el fin no entran días posteriores.`
+              : `Periodo de ${dias} (${this.config.fechaInicio} → ${this.config.fechaFin}): productos y totales solo de ese rango.`;
+          this.cargar();
+        },
+        error: (e) => {
+          this.guardandoFechas = false;
+          this.error = e.error?.error || 'No se pudieron guardar las fechas';
+        },
+      });
+  }
+
   async guardarConfig(): Promise<void> {
     if (!this.puedeGuardarPeriodo || !this.caja) return;
     this.error = '';
     this.ok = '';
     const hoy = this.hoyLocal();
     if (this.config.fechaFin && this.config.fechaFin > hoy) {
-      this.error = 'La fecha fin no puede ser posterior a hoy';
-      this.config.fechaFin = hoy;
+      this.error = 'Para cortar, la fecha fin debe ser hoy o anterior. Usa «Aplicar fechas» si solo quieres planearla.';
       return;
     }
 

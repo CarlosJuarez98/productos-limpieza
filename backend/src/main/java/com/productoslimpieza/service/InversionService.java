@@ -8,9 +8,12 @@ import com.productoslimpieza.repo.EntradaRepository;
 import com.productoslimpieza.repo.InversionRepository;
 import com.productoslimpieza.repo.ProductoRepository;
 import com.productoslimpieza.repo.VentaRepository;
+import com.productoslimpieza.web.dto.CajaResumenDto;
 import com.productoslimpieza.web.dto.InversionItemDto;
 import com.productoslimpieza.web.dto.InversionItemRequest;
 import com.productoslimpieza.web.dto.InversionResumenDto;
+import com.productoslimpieza.web.dto.PedidoDto;
+import com.productoslimpieza.web.dto.PrestamoAdminResumenDto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -46,18 +49,30 @@ public class InversionService {
   private final ProductoRepository productoRepo;
   private final VentaRepository ventaRepo;
   private final PrecioService precioService;
+  private final InventarioService inventarioService;
+  private final CajaService cajaService;
+  private final PrestamoAdminService prestamoAdminService;
+  private final PedidoRegistroService pedidoRegistroService;
 
   public InversionService(
       InversionRepository inversionRepo,
       EntradaRepository entradaRepo,
       ProductoRepository productoRepo,
       VentaRepository ventaRepo,
-      PrecioService precioService) {
+      PrecioService precioService,
+      InventarioService inventarioService,
+      CajaService cajaService,
+      PrestamoAdminService prestamoAdminService,
+      PedidoRegistroService pedidoRegistroService) {
     this.inversionRepo = inversionRepo;
     this.entradaRepo = entradaRepo;
     this.productoRepo = productoRepo;
     this.ventaRepo = ventaRepo;
     this.precioService = precioService;
+    this.inventarioService = inventarioService;
+    this.cajaService = cajaService;
+    this.prestamoAdminService = prestamoAdminService;
+    this.pedidoRegistroService = pedidoRegistroService;
   }
 
   @Transactional(readOnly = true)
@@ -105,6 +120,30 @@ public class InversionService {
             i.getCantidad(), i.getPrecioUnidad(), i.getMonto()))
         .toList();
 
+    BigDecimal inventarioCosto = calcularInventarioActualCosto();
+    BigDecimal dinero = BigDecimal.ZERO;
+    try {
+      CajaResumenDto caja = cajaService.resumen();
+      dinero = nz(caja.totalNegocio());
+    } catch (Exception ignored) {
+      /* caja vacía / sin periodo */
+    }
+    BigDecimal deudaPrestamos = BigDecimal.ZERO;
+    try {
+      PrestamoAdminResumenDto prestamos = prestamoAdminService.resumen();
+      deudaPrestamos = nz(prestamos.saldo());
+    } catch (Exception ignored) {
+      /* sin préstamos */
+    }
+    BigDecimal deudaProveedores = calcularDeudaProveedores();
+    BigDecimal valorTraspaso =
+        inventarioCosto
+            .add(dinero)
+            .add(infra)
+            .subtract(deudaPrestamos)
+            .subtract(deudaProveedores)
+            .setScale(2, RoundingMode.HALF_UP);
+
     return new InversionResumenDto(
         scale(productosIniciales),
         scale(infra),
@@ -120,8 +159,42 @@ public class InversionService {
         scale(costo),
         gananciaBruta,
         margenPct,
+        scale(inventarioCosto),
+        scale(dinero),
+        scale(deudaPrestamos),
+        scale(deudaProveedores),
+        scale(valorTraspaso),
         items
     );
+  }
+
+  /** Valor de mercancía en piso: stock actual × precio de compra. */
+  private BigDecimal calcularInventarioActualCosto() {
+    BigDecimal total = BigDecimal.ZERO;
+    for (Producto p : productoRepo.findByActivoTrueOrderByNombreAsc()) {
+      BigDecimal stock = nz(inventarioService.stockActual(p));
+      if (stock.compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+      BigDecimal compra = nz(p.getPrecioCompra());
+      if (compra.compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+      total = total.add(stock.multiply(compra));
+    }
+    return total;
+  }
+
+  private BigDecimal calcularDeudaProveedores() {
+    BigDecimal total = BigDecimal.ZERO;
+    try {
+      for (PedidoDto p : pedidoRegistroService.listarAbiertos()) {
+        total = total.add(nz(p.saldoProveedor()));
+      }
+    } catch (Exception ignored) {
+      /* sin pedidos */
+    }
+    return total.max(BigDecimal.ZERO);
   }
 
   /**

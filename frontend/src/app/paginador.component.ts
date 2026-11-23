@@ -89,6 +89,8 @@ export class PaginadorComponent {
   @Input() ariaLabel = 'Paginación';
   /** Selector CSS opcional del ancla al cambiar de página. */
   @Input() scrollAncla: string | null = null;
+  /** false = no mueve el scroll (p. ej. inventario con paginador fijo). */
+  @Input() scrollAlCambiar = true;
   @Output() prev = new EventEmitter<void>();
   @Output() next = new EventEmitter<void>();
 
@@ -124,6 +126,7 @@ export class PaginadorComponent {
   }
 
   private programarScrollInicio(): void {
+    if (!this.scrollAlCambiar) return;
     setTimeout(() => this.scrollAlInicioLista(), 0);
     setTimeout(() => this.scrollAlInicioLista(), 80);
     setTimeout(() => this.scrollAlInicioLista(), 200);

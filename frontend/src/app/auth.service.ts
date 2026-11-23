@@ -23,6 +23,7 @@ function displayNameOf(username: string | undefined | null): string {
   const u = username.trim().toLowerCase();
   if (u === 'mama' || u === 'mamá') return 'Mamá';
   if (u === 'admin') return 'Admin';
+  if (u === 'eloisa') return 'Eloisa';
   return username;
 }
 

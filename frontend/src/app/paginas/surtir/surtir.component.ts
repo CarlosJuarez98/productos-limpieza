@@ -759,9 +759,11 @@ export class SurtirComponent implements OnInit, OnDestroy {
   ajustarAltaCantidad(delta: number): void {
     const actual = Number(this.altaCantidad);
     const base = Number.isFinite(actual) ? actual : 0;
-    const p = this.productoPorId(this.altaProductoId);
-    const paso = p?.vendePor === 'PIEZA' ? delta : delta * 0.25;
-    this.altaCantidad = this.normalizarPedir(base + paso, p?.vendePor);
+    const vendePor = this.altaNuevoProducto
+      ? this.altaNuevoVendePor
+      : this.productoPorId(this.altaProductoId)?.vendePor;
+    const paso = vendePor === 'PIEZA' ? delta : delta * 0.25;
+    this.altaCantidad = this.normalizarPedir(base + paso, vendePor);
   }
 
   onAltaManualToggle(ev: Event): void {
@@ -1031,6 +1033,85 @@ export class SurtirComponent implements OnInit, OnDestroy {
 
   get totalLineas(): number {
     return this.lineasARegistrar().length;
+  }
+
+  /** Precio de compra actual del catálogo para una línea del borrador. */
+  precioCompraLinea(l: LineaEditable): number | null {
+    if (l.pendienteCatalogo || l.productoId < 0) return null;
+    const inv = this.productoPorId(l.productoId);
+    const c = Number(inv?.precioCompra);
+    if (!Number.isFinite(c) || c <= 0) return null;
+    return Math.round(c * 100) / 100;
+  }
+
+  /** Cantidad × precio compra; null si no hay precio. */
+  costoAproxLinea(l: LineaEditable): number | null {
+    const cant = Number(l.pedir);
+    if (!Number.isFinite(cant) || cant <= 0) return null;
+    const compra = this.precioCompraLinea(l);
+    if (compra == null) return null;
+    return Math.round(cant * compra * 100) / 100;
+  }
+
+  /**
+   * Estimado a pagar al proveedor del pedido que se va a registrar
+   * (filtro actual), con precios de compra vigentes.
+   */
+  get aproxPagarProveedor(): number {
+    let total = 0;
+    for (const l of this.lineasARegistrar()) {
+      const c = this.costoAproxLinea(l);
+      if (c != null) total += c;
+    }
+    return Math.round(total * 100) / 100;
+  }
+
+  /** Líneas del borrador sin precio de compra (nuevos o catálogo sin compra). */
+  get lineasSinPrecioCompra(): number {
+    return this.lineasARegistrar().filter((l) => {
+      const cant = Number(l.pedir);
+      if (!Number.isFinite(cant) || cant <= 0) return false;
+      return this.precioCompraLinea(l) == null;
+    }).length;
+  }
+
+  /**
+   * Estimado del pedido ya registrado: cantidad pedida × precio compra
+   * (ítem o catálogo).
+   */
+  aproxPagarPedido(p: PedidoRegistrado): number {
+    let total = 0;
+    for (const i of p.items || []) {
+      const cant = Number(i.cantidadPedida);
+      if (!Number.isFinite(cant) || cant <= 0) continue;
+      let compra =
+        i.precioCompra != null && Number.isFinite(Number(i.precioCompra)) && Number(i.precioCompra) > 0
+          ? Number(i.precioCompra)
+          : null;
+      if (compra == null) {
+        const inv = this.productoPorId(i.productoId);
+        const c = Number(inv?.precioCompra);
+        compra = Number.isFinite(c) && c > 0 ? c : null;
+      }
+      if (compra == null) continue;
+      total += cant * compra;
+    }
+    return Math.round(total * 100) / 100;
+  }
+
+  /** Baja a pedidos registrados y abre el primero pendiente de surtir. */
+  irALlegoMercancia(): void {
+    const primero = this.pedidosAbiertos[0];
+    if (primero) {
+      if (this.pedidoExpandidoId !== primero.id) {
+        this.togglePedido(primero.id);
+      }
+    }
+    queueMicrotask(() => {
+      document
+        .getElementById('surtir-pedidos-registrados')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   get etiquetaRegistrar(): string {

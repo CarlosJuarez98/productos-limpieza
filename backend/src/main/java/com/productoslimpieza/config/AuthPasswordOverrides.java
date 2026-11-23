@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
-/** Contraseñas en texto plano en archivo local (solo admin/mama). */
+/** Contraseñas en texto plano en archivo local (admin / mama / eloisa). */
 public final class AuthPasswordOverrides {
 
   private AuthPasswordOverrides() {}

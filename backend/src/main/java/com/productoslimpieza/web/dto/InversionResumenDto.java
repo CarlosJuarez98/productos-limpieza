@@ -9,6 +9,7 @@ import java.util.List;
  * “¿ya recuperé lo inicial?”).
  * Ganancia bruta = ventas − costo de compra de lo vendido (al día de hoy).
  * Recuperación inicial = ventas de producto − inversión inicial.
+ * Valor traspaso = inventario a costo + dinero (caja/banco) + infraestructura − deudas.
  */
 public record InversionResumenDto(
     /** Ítems PRODUCTO manuales = mercancía de la inversión inicial. */
@@ -35,5 +36,17 @@ public record InversionResumenDto(
     BigDecimal gananciaBruta,
     /** % de ganancia bruta sobre ventas. */
     BigDecimal margenPorcentaje,
+    /** Stock actual × precio de compra (valor de mercancía). */
+    BigDecimal inventarioActualCosto,
+    /** Efectivo de caja + saldo en banco. */
+    BigDecimal dineroDisponible,
+    /** Deuda del negocio hacia el admin (préstamos). */
+    BigDecimal deudaPrestamosAdmin,
+    /** Saldo pendiente con proveedores (pedidos abiertos). */
+    BigDecimal deudaProveedores,
+    /**
+     * Estimado para traspasar el negocio: inventario + dinero + infraestructura − deudas.
+     */
+    BigDecimal valorNegocioTraspaso,
     List<InversionItemDto> items
 ) {}
