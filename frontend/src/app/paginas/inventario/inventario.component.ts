@@ -25,7 +25,12 @@ import { FechaDiaComponent } from '../../fecha-dia.component';
 import { coincideBusqueda } from '../../buscar-texto.util';
 import { compararNombreNatural } from '../../nombre-natural.util';
 import { OfflineService } from '../../offline.service';
-import { precioConDescuentoEntero, precioConMargenArriba, noBajoCompra } from '../../captura-focus.util';
+import {
+  capturaTecladoAbierto,
+  noBajoCompra,
+  precioConDescuentoEntero,
+  precioConMargenArriba,
+} from '../../captura-focus.util';
 
 type FormProducto = {
   nombre: string;
@@ -206,8 +211,22 @@ export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
 
   @HostListener('window:resize')
   onResize(): void {
+    // Teclado / foco en campos: resize movía «Siguiente».
+    if (this.evitarReflowPaginador()) return;
     if (this.resizeTimer != null) clearTimeout(this.resizeTimer);
     this.resizeTimer = setTimeout(() => this.ajustarPageSizeVista(), 120);
+  }
+
+  /** Teclado abierto o escribiendo en inventario → no recalcular page size. */
+  private evitarReflowPaginador(): boolean {
+    if (capturaTecladoAbierto(100)) return true;
+    const ae = typeof document !== 'undefined' ? document.activeElement : null;
+    return !!(
+      ae instanceof HTMLElement &&
+      ae.closest(
+        '.inv-lista-shell, .panel-lista, .panel-alta, .form-alta, .form-edicion, .form-ajuste, .margen-panel'
+      )
+    );
   }
 
   /**
@@ -216,6 +235,8 @@ export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private ajustarPageSizeVista(): void {
     if (typeof window === 'undefined') return;
+    // No recalcular con teclado/foco: encoge la vista y tira el botón Siguiente.
+    if (this.evitarReflowPaginador()) return;
     const movil = window.matchMedia('(max-width: 767px)').matches;
     const shell = this.listaResultados?.nativeElement;
     if (shell) shell.style.minHeight = '';
@@ -245,9 +266,15 @@ export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
     const usable = Math.max(120, mainH - arriba - toolbarH - pagH);
 
     let cardStep = 108;
-    const sample = shell?.querySelector('.hist-cards > li:not(.vacio)') as HTMLElement | null;
-    if (sample && sample.offsetHeight > 40) {
-      cardStep = sample.offsetHeight + 8;
+    const cards = shell?.querySelectorAll('.hist-cards > li:not(.vacio)');
+    if (cards) {
+      for (const c of Array.from(cards)) {
+        if (!(c instanceof HTMLElement) || c.offsetHeight <= 40) continue;
+        // Formulario de edición/ajuste infla la card; no usar esa altura.
+        if (c.querySelector('.hist-edicion-movil, .hist-ajuste-movil')) continue;
+        cardStep = c.offsetHeight + 8;
+        break;
+      }
     }
 
     const caben = Math.floor(usable / cardStep);
@@ -316,6 +343,9 @@ export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
     if (def?.fijo) return;
     this.visible[key] = !this.col(key);
     this.guardarVisibles();
+    // Precio compra / sugeridos alargan las cards: recalcular para no empujar Siguiente.
+    setTimeout(() => this.ajustarPageSizeVista(), 0);
+    setTimeout(() => this.ajustarPageSizeVista(), 120);
   }
 
   toggleMenuColumnas(event: Event): void {

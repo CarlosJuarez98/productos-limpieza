@@ -1537,7 +1537,7 @@ button.btn-agregar-linea:hover:not(:disabled) {
 }
 
 @media (max-width: 767px) {
-  /* Layout base; sticky dock lo define .cta-bar-mobile más abajo */
+  /* Layout base; .cta-bar-mobile queda in-flow (sin flotante). */
   .fila-actions,
   .lote-actions,
   .captura-actions,
@@ -1776,7 +1776,11 @@ button.chip.ghost:hover {
 }
 
 .cta-bar-mobile {
-  /* Sticky CTA polish only on mobile; desktop keeps host flex layout. */
+  /* Escritorio y móvil: en flujo (nunca sticky/fixed). El layout móvil afina el grid abajo. */
+  position: static;
+  bottom: auto;
+  top: auto;
+  z-index: auto;
 }
 
 @media (max-width: 767px) {
@@ -1924,31 +1928,33 @@ button.chip.ghost:hover {
     align-items: stretch;
     gap: 0.45rem;
     /*
-     * Sticky al fondo del main (arriba del bottom-nav): pulgar del S25 Ultra / Android.
-     * El padding-bottom del main ya reserva la franja del nav + safe-area.
+     * In-flow tras el ticket (S25 Ultra / Android): jamás sticky/fixed.
+     * Evita que «Guardar venta» flote encima del historial o a media pantalla.
+     * El padding-bottom del main deja hueco sobre el bottom-nav.
      */
-    position: sticky;
-    bottom: 0.15rem;
-    z-index: 14;
-    margin-top: 0.65rem;
-    margin-left: -0.15rem;
-    margin-right: -0.15rem;
-    padding: 0.45rem 0.15rem 0.35rem;
-    background:
-      linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg) 88%, #fff) 28%, var(--bg) 100%);
+    position: static !important;
+    bottom: auto !important;
+    top: auto !important;
+    inset: auto !important;
+    z-index: auto;
+    margin-top: 0.55rem;
+    margin-left: 0;
+    margin-right: 0;
+    padding: 0.35rem 0 0.15rem;
+    background: transparent;
     border: none;
     border-radius: 0;
     box-shadow: none;
     backdrop-filter: none;
-    max-width: none;
+    max-width: 100%;
     min-width: 0;
-    width: auto;
+    width: 100%;
     box-sizing: border-box;
   }
 
   body.captura-teclado .cta-bar-mobile {
-    bottom: 0.1rem;
-    padding-bottom: 0.25rem;
+    margin-top: 0.45rem;
+    padding-bottom: 0.2rem;
   }
 
   .cta-bar-mobile:has(> button.btn-cancelar-ticket),
