@@ -1691,6 +1691,20 @@ export class EntradasComponent implements OnInit, OnDestroy {
     return (this.prodAutos?.toArray() || []).filter((a) => a.estaVisible());
   }
 
+  /** Siguiente / foco nativo: igual que Ventas/Domicilio (franja visible + forceTop). */
+  onCampoFocus(ev: FocusEvent): void {
+    const t = ev.target;
+    if (!(t instanceof HTMLInputElement)) return;
+    const forceTop =
+      t.hasAttribute('data-cant-key') ||
+      t.hasAttribute('data-precio-key') ||
+      t.hasAttribute('data-total-key');
+    scrollCampoCaptura(t, { forceTop });
+    if (esMovilTactil()) {
+      setTimeout(() => scrollCampoCaptura(t, { forceTop }), 200);
+    }
+  }
+
   private enfocarCaptura(index: number, campo: 'producto' | 'cantidad' | 'precio' | 'total'): void {
     this.cdr.detectChanges();
     // Foco síncrono (mismo gesto Enter/Siguiente) para abrir teclado en Android.
@@ -1735,7 +1749,8 @@ export class EntradasComponent implements OnInit, OnDestroy {
         ) as HTMLElement | null);
     }
     if (el) {
-      scrollCampoCaptura(el);
+      // Cantidad/precio/total: anclar arriba de la franja (como Ventas). Producto: mínimo.
+      scrollCampoCaptura(el, { forceTop: campo !== 'producto' });
       return;
     }
     this.scrollLineaVisible(index);
@@ -1749,8 +1764,10 @@ export class EntradasComponent implements OnInit, OnDestroy {
       document.getElementById('linea-entrada-' + l.key) ||
       (document.querySelector(`[data-linea-key="${l.key}"]`) as HTMLElement | null);
     if (!linea) return;
-    // Scroll mínimo: pinTop saltaba demasiado al dar Enter.
-    scrollEnMain(linea, { belowSticky: true, prefer: 'min' });
+    scrollEnMain(linea, {
+      belowSticky: true,
+      prefer: esMovilTactil() ? 'upper' : 'min',
+    });
   }
 
   quitarLinea(index: number): void {

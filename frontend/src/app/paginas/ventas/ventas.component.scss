@@ -865,7 +865,15 @@ td.fecha-naranja {
     gap: 0.28rem;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 0.05rem;
+    /* Sin barra visible: en Samsung/Android se veía una línea azul bajo los chips. */
+    scrollbar-width: none;
+    padding-bottom: 0;
+  }
+
+  .linea-top .modo-chips-en-card::-webkit-scrollbar {
+    display: none;
+    height: 0;
+    width: 0;
   }
 
   .linea-top .modo-chips-en-card .modo-chip {

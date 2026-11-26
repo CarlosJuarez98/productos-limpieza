@@ -133,6 +133,7 @@
               [attr.data-cant-key]="l.key"
               placeholder="0"
               (ngModelChange)="onCantidadChange(l)"
+              (focus)="onCampoFocus($event)"
               (keydown.enter)="onCantidadEnter($event, i)"
             />
           </label>
@@ -151,6 +152,7 @@
                 [attr.data-precio-key]="l.key"
                 placeholder=""
                 title="Si lo capturas, el total se calcula solo"
+                (focus)="onCampoFocus($event)"
                 (keydown.enter)="onPrecioEnter($event, i)"
               />
             </div>
@@ -170,6 +172,7 @@
                 [attr.data-total-key]="l.key"
                 placeholder=""
                 title="Si lo capturas, el precio por L/pza se calcula solo"
+                (focus)="onCampoFocus($event)"
                 (keydown.enter)="onTotalEnter($event, i)"
               />
             </div>
