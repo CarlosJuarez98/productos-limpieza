@@ -303,7 +303,8 @@ export class AuthService {
 
   private markAppOffline(): void {
     try {
-      this.injector.get(OfflineService).markOffline();
+      // Debounce: no banner al cambiar de WiFi.
+      this.injector.get(OfflineService).reportPossibleOffline();
     } catch {
       /* ignore */
     }

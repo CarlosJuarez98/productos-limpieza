@@ -40,6 +40,9 @@ export class OfflineService {
 
   private dbPromise: Promise<IDBDatabase> | null = null;
   private flushing = false;
+  /** Evita banner offline al saltar de WiFi (blip de 1–2 s). */
+  private offlineConfirmTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly offlineConfirmMs = 2800;
   /** Respuestas GET en RAM: offline sin esperar IndexedDB. */
   private readonly memCache = new Map<string, unknown>();
   /** Http sin interceptors: evita ciclos y re-encolar al sincronizar. */
@@ -54,7 +57,13 @@ export class OfflineService {
     this.rawHttp = new HttpClient(backend);
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => this.zone.run(() => this.onOnline()));
-      window.addEventListener('offline', () => this.zone.run(() => this.markOffline()));
+      // Debounce: cambio de WiFi dispara «offline» un instante y no debe mostrar el banner.
+      window.addEventListener('offline', () => this.zone.run(() => this.reportPossibleOffline()));
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          this.zone.run(() => this.reconcileConnectivity());
+        }
+      });
       void this.refreshPendingCount();
       void this.warmMemCache();
     }
@@ -68,15 +77,56 @@ export class OfflineService {
     return this.pendingCount$.value;
   }
 
-  /** Marca sin red de inmediato (modo avión a veces deja navigator.onLine=true). */
+  /**
+   * Posible corte de red (evento offline o status 0).
+   * Solo confirma offline si se sostiene; un salto WiFi↔WiFi/datos no debe entrar.
+   */
+  reportPossibleOffline(): void {
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      // El SO aún reporta red: solo fue un blip de petición.
+      this.clearOfflineConfirm();
+      return;
+    }
+    if (this.offlineConfirmTimer != null) return;
+    this.offlineConfirmTimer = setTimeout(() => {
+      this.offlineConfirmTimer = null;
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        this.markOnline();
+        return;
+      }
+      if (!this.online$.value) return;
+      this.online$.next(false);
+    }, this.offlineConfirmMs);
+  }
+
+  /** @deprecated preferir reportPossibleOffline (debounce). */
   markOffline(): void {
-    if (!this.online$.value) return;
-    this.online$.next(false);
+    this.reportPossibleOffline();
   }
 
   markOnline(): void {
-    if (this.online$.value) return;
+    this.clearOfflineConfirm();
+    const wasOffline = !this.online$.value;
+    if (!wasOffline) return;
     this.online$.next(true);
+    // Al recuperar red: subir pendientes solos (no hay que repetir altas/edits).
+    void this.flush();
+  }
+
+  /** Si el SO dice online y nosotros offline, recuperar. */
+  reconcileConnectivity(): void {
+    if (typeof navigator === 'undefined') return;
+    if (navigator.onLine) {
+      this.markOnline();
+    } else {
+      this.reportPossibleOffline();
+    }
+  }
+
+  private clearOfflineConfirm(): void {
+    if (this.offlineConfirmTimer == null) return;
+    clearTimeout(this.offlineConfirmTimer);
+    this.offlineConfirmTimer = null;
   }
 
   /** Lectura síncrona del cache en memoria (undefined = miss). */
@@ -123,12 +173,13 @@ export class OfflineService {
   }
 
   async enqueue(method: string, url: string, body: unknown): Promise<OfflineQueueItem> {
+    const storeBody = await this.serializeBodyForQueue(body);
     const item: OfflineQueueItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
       user: this.currentUser(),
       method: method.toUpperCase(),
       url: this.normalizeUrl(url),
-      body: body ?? null,
+      body: storeBody,
       label: this.labelFor(method, url),
       createdAt: Date.now(),
     };
@@ -145,12 +196,13 @@ export class OfflineService {
    * Así el botón no espera disco y el historial sí ve el cambio.
    */
   async enqueueQuick(method: string, url: string, body: unknown): Promise<HttpResponse<unknown>> {
+    const storeBody = await this.serializeBodyForQueue(body);
     const item: OfflineQueueItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
       user: this.currentUser(),
       method: method.toUpperCase(),
       url: this.normalizeUrl(url),
-      body: body ?? null,
+      body: storeBody,
       label: this.labelFor(method, url),
       createdAt: Date.now(),
     };
@@ -158,7 +210,7 @@ export class OfflineService {
     this.pendingCount$.next(this.pendingCount$.value + 1);
     this.lastMessage$.next(`Guardado: ${item.label}`);
     void this.persistQueueItem(item);
-    return this.syntheticSuccess(method, body);
+    return this.syntheticSuccess(method, url, body);
   }
 
   private async persistQueueItem(item: OfflineQueueItem): Promise<void> {
@@ -205,12 +257,17 @@ export class OfflineService {
       const items = await this.listQueue();
       for (const item of items) {
         try {
+          const requestBody =
+            item.method === 'GET' || item.method === 'DELETE'
+              ? undefined
+              : this.deserializeBodyFromQueue(item.body);
           await firstValueFrom(
             this.rawHttp.request(item.method, item.url, {
-              body: item.method === 'GET' || item.method === 'DELETE' ? undefined : item.body,
+              body: requestBody,
               withCredentials: true,
               observe: 'response',
               responseType: 'json',
+              headers: { [OFFLINE_SYNC_HEADER]: '1' },
             })
           );
           const db = await this.db();
@@ -252,22 +309,41 @@ export class OfflineService {
     return { ok, fail };
   }
 
-  syntheticSuccess(method: string, body: unknown): HttpResponse<unknown> {
+  syntheticSuccess(method: string, url: string, body: unknown): HttpResponse<unknown> {
     const m = method.toUpperCase();
     if (m === 'DELETE') {
       return new HttpResponse({ status: 200, body: null });
     }
-    if (m === 'POST' && Array.isArray(body) === false && body && typeof body === 'object' && 'lineas' in (body as object)) {
+    if (
+      m === 'POST' &&
+      Array.isArray(body) === false &&
+      body &&
+      typeof body === 'object' &&
+      !(typeof FormData !== 'undefined' && body instanceof FormData) &&
+      'lineas' in (body as object)
+    ) {
       // lotes: devolver arreglo vacío tipado como éxito
       return new HttpResponse({ status: 200, body: [] });
     }
+    const pathId = this.idFromPath(url);
     if (body == null) {
-      return new HttpResponse({ status: 200, body: { offline: true, id: -Date.now() } });
+      return new HttpResponse({
+        status: 200,
+        body: { offline: true, id: pathId ?? -Date.now() },
+      });
     }
-    return new HttpResponse({
-      status: 200,
-      body: typeof body === 'object' ? { ...(body as object), offline: true, id: -Date.now() } : body,
-    });
+    if (typeof FormData !== 'undefined' && body instanceof FormData) {
+      return new HttpResponse({
+        status: 200,
+        body: { offline: true, id: pathId ?? `offline-${Date.now()}`, ...this.formDataPreview(body) },
+      });
+    }
+    if (typeof body === 'object') {
+      const row = { ...(body as object), offline: true } as Record<string, unknown>;
+      if (row['id'] == null) row['id'] = pathId ?? -Date.now();
+      return new HttpResponse({ status: 200, body: row });
+    }
+    return new HttpResponse({ status: 200, body });
   }
 
   private onOnline(): void {
@@ -312,6 +388,10 @@ export class OfflineService {
     if (u.includes('/recetas')) return 'Receta';
     if (u.includes('/precios')) return 'Precio';
     if (u.includes('/pedidos')) return 'Pedido / surtir';
+    if (u.includes('/domicilios')) return m === 'DELETE' ? 'Eliminar domicilio' : 'Domicilio';
+    if (u.includes('/publicidad/galeria')) return m === 'DELETE' ? 'Eliminar publicidad' : 'Publicidad';
+    if (u.includes('/publicidad/categorias')) return m === 'DELETE' ? 'Eliminar categoría' : 'Categoría publicidad';
+    if (u.includes('/armar')) return 'Armar';
     if (u.includes('/inversion')) return 'Inversión';
     if (u.includes('/margenes')) return 'Márgenes';
     return `${m} ${u}`;
@@ -322,52 +402,69 @@ export class OfflineService {
     try {
       await this.ensureInvNombres();
       const path = item.url.split('?')[0];
+      const body = this.plainBody(item.body);
+
+      if (item.method === 'DELETE') {
+        await this.applyOptimisticDelete(path);
+        return;
+      }
+      if (item.method === 'PUT' || item.method === 'PATCH') {
+        await this.applyOptimisticPut(path, body);
+        return;
+      }
+
       if (item.method === 'POST' && path.endsWith('/ventas/lote')) {
-        const filas = this.expandVentaLote(item.body);
+        const filas = this.expandVentaLote(body);
         await this.appendToListCache('/api/ventas', filas);
         const casa = filas.filter((v) => String(v['tipoVenta'] || '').toUpperCase() === 'CASA');
         if (casa.length) await this.appendToListCache('/api/casa', casa);
-        await this.adjustInventarioFromVentas(item.body);
+        await this.adjustInventarioFromVentas(body);
         return;
       }
       if (item.method === 'POST' && path.endsWith('/ventas')) {
         const fila = this.filaVentaOffline(
-          typeof item.body === 'object' && item.body ? (item.body as Record<string, unknown>) : {},
-          (item.body as { fecha?: string })?.fecha,
+          typeof body === 'object' && body ? (body as Record<string, unknown>) : {},
+          (body as { fecha?: string })?.fecha,
           0
         );
         await this.appendToListCache('/api/ventas', [fila]);
         if (String(fila['tipoVenta'] || '').toUpperCase() === 'CASA') {
           await this.appendToListCache('/api/casa', [fila]);
         }
-        await this.adjustInventarioFromVentas({ lineas: [item.body] });
+        await this.adjustInventarioFromVentas({ lineas: [body] });
         return;
       }
       if (item.method === 'POST' && path.endsWith('/entradas/lote')) {
-        await this.appendToListCache('/api/entradas', this.expandEntradaLote(item.body));
+        await this.appendToListCache('/api/entradas', this.expandEntradaLote(body));
         return;
       }
       if (item.method === 'POST' && path.endsWith('/entradas')) {
-        await this.appendToListCache('/api/entradas', this.expandEntradaLote({
-          fecha: (item.body as { fecha?: string })?.fecha,
-          lineas: [item.body as Record<string, unknown>],
-        }));
+        await this.appendToListCache(
+          '/api/entradas',
+          this.expandEntradaLote({
+            fecha: (body as { fecha?: string })?.fecha,
+            lineas: [body as Record<string, unknown>],
+          })
+        );
         return;
       }
       if (item.method === 'POST' && path.endsWith('/apartados/lote')) {
-        await this.patchApartadosCache(item.body);
+        await this.patchApartadosCache(body);
         return;
       }
       if (item.method === 'POST' && path.endsWith('/apartados')) {
-        await this.patchApartadosCache({ fecha: (item.body as { fecha?: string })?.fecha, lineas: [item.body] });
+        await this.patchApartadosCache({
+          fecha: (body as { fecha?: string })?.fecha,
+          lineas: [body],
+        });
         return;
       }
       if (item.method === 'POST' && path.endsWith('/producciones')) {
-        await this.appendToListCache('/api/producciones', [this.asOfflineRow(item.body)]);
+        await this.appendToListCache('/api/producciones', [this.asOfflineRow(body)]);
         return;
       }
       if (item.method === 'POST' && path.endsWith('/ajustes-inventario')) {
-        const b = item.body as Record<string, unknown>;
+        const b = (body || {}) as Record<string, unknown>;
         await this.appendToListCache('/api/ajustes-inventario', [
           {
             ...this.asOfflineRow(b),
@@ -377,29 +474,157 @@ export class OfflineService {
         return;
       }
       if (item.method === 'POST' && path.endsWith('/caja/movimientos')) {
-        // solo mensaje; caja resumen es agregado complejo
         return;
       }
       if (item.method === 'POST' && path.endsWith('/traspasos')) {
-        await this.patchTraspasosCache(item.body);
+        await this.patchTraspasosCache(body);
         return;
       }
       if (item.method === 'POST' && path.endsWith('/traspasos/abonos')) {
-        await this.patchTraspasoAbonoCache(item.body);
+        await this.patchTraspasoAbonoCache(body);
         return;
       }
       if (item.method === 'POST' && path.endsWith('/pedidos')) {
-        await this.appendToListCache('/api/pedidos', [this.asOfflineRow(item.body)]);
+        await this.appendToListCache('/api/pedidos', [this.asOfflineRow(body)]);
+        return;
+      }
+      if (item.method === 'POST' && path.endsWith('/domicilios')) {
+        await this.appendToListCache('/api/domicilios', [this.asOfflineRow(body)]);
+        return;
+      }
+      if (item.method === 'POST' && path.endsWith('/inventario')) {
+        await this.appendToListCache('/api/inventario', [this.asOfflineRow(body)]);
+        return;
+      }
+      if (item.method === 'POST' && path.endsWith('/publicidad/categorias')) {
+        await this.appendToListCache('/api/publicidad/categorias', [this.asOfflineRow(body)]);
+        return;
+      }
+      if (item.method === 'POST' && path.endsWith('/publicidad/galeria')) {
+        const preview = this.formDataPreview(item.body);
+        await this.appendToListCache('/api/publicidad/galeria', [
+          {
+            id: `offline-${Date.now()}`,
+            titulo: preview['titulo'] || '',
+            descripcion: preview['descripcion'] || '',
+            offline: true,
+          },
+        ]);
         return;
       }
       if (item.method === 'POST' && path.endsWith('/inversion')) {
+        await this.appendToListCache('/api/inversion', [this.asOfflineRow(body)]);
         return;
       }
       if (item.method === 'POST' && path.endsWith('/recetas')) {
-        await this.appendToListCache('/api/recetas', [this.asOfflineRow(item.body)]);
+        await this.appendToListCache('/api/recetas', [this.asOfflineRow(body)]);
       }
     } catch {
       /* no bloquear el alta offline */
+    }
+  }
+
+  private async applyOptimisticDelete(path: string): Promise<void> {
+    const id = this.idFromPath(path);
+    if (id == null) return;
+    if (path.includes('/ventas/')) {
+      await this.removeFromListCache('/api/ventas', id);
+      await this.removeFromListCache('/api/casa', id);
+      return;
+    }
+    if (path.includes('/entradas/')) {
+      await this.removeFromListCache('/api/entradas', id);
+      return;
+    }
+    if (path.includes('/producciones/')) {
+      await this.removeFromListCache('/api/producciones', id);
+      return;
+    }
+    if (path.includes('/ajustes-inventario/')) {
+      await this.removeFromListCache('/api/ajustes-inventario', id);
+      return;
+    }
+    if (path.includes('/inventario/')) {
+      await this.removeFromListCache('/api/inventario', id);
+      return;
+    }
+    if (path.includes('/recetas/')) {
+      await this.removeFromListCache('/api/recetas', id);
+      return;
+    }
+    if (path.includes('/apartados/') && !path.includes('/rubros')) {
+      await this.removeFromApartadosMovimientos(id);
+      return;
+    }
+    if (path.includes('/domicilios/')) {
+      await this.removeFromListCache('/api/domicilios', id);
+      return;
+    }
+    if (path.includes('/pedidos/') && !path.includes('/items') && !path.includes('/abonos')) {
+      await this.removeFromListCache('/api/pedidos', id);
+      return;
+    }
+    if (path.includes('/inversion/')) {
+      await this.removeFromListCache('/api/inversion', id);
+      return;
+    }
+    if (path.includes('/publicidad/galeria/')) {
+      await this.removeFromListCache('/api/publicidad/galeria', id);
+      return;
+    }
+    if (path.includes('/publicidad/categorias/') && !path.endsWith('/imagen')) {
+      await this.removeFromListCache('/api/publicidad/categorias', id);
+    }
+  }
+
+  private async applyOptimisticPut(path: string, body: unknown): Promise<void> {
+    const id = this.idFromPath(path);
+    if (id == null) return;
+    const row: Record<string, unknown> =
+      typeof body === 'object' && body
+        ? { ...(body as Record<string, unknown>), id, offline: true }
+        : { id, offline: true };
+    if (path.includes('/ventas/')) {
+      await this.upsertInListCache('/api/ventas', id, row);
+      return;
+    }
+    if (path.includes('/entradas/')) {
+      await this.upsertInListCache('/api/entradas', id, {
+        ...row,
+        productoNombre: row['productoNombre'] || this.nombreProductoSync(row['productoId']),
+      });
+      return;
+    }
+    if (path.includes('/producciones/')) {
+      await this.upsertInListCache('/api/producciones', id, row);
+      return;
+    }
+    if (path.includes('/ajustes-inventario/')) {
+      await this.upsertInListCache('/api/ajustes-inventario', id, row);
+      return;
+    }
+    if (path.includes('/inventario/')) {
+      await this.upsertInListCache('/api/inventario', id, row);
+      return;
+    }
+    if (path.includes('/recetas/')) {
+      await this.upsertInListCache('/api/recetas', id, row);
+      return;
+    }
+    if (path.includes('/apartados/') && !path.includes('/rubros')) {
+      await this.upsertApartadoMovimiento(id, row);
+      return;
+    }
+    if (path.includes('/domicilios/')) {
+      await this.upsertInListCache('/api/domicilios', id, row);
+      return;
+    }
+    if (path.includes('/inversion/')) {
+      await this.upsertInListCache('/api/inversion', id, row);
+      return;
+    }
+    if (path.includes('/publicidad/categorias/') && !path.endsWith('/imagen')) {
+      await this.upsertInListCache('/api/publicidad/categorias', id, row);
     }
   }
 
@@ -615,10 +840,36 @@ export class OfflineService {
 
   private asOfflineRow(body: unknown): Record<string, unknown> {
     return {
-      ...(typeof body === 'object' && body ? (body as object) : {}),
+      ...(typeof body === 'object' && body && !this.isSerializedFormData(body)
+        ? (body as object)
+        : {}),
       id: -Date.now(),
       offline: true,
     };
+  }
+
+  private idFromPath(url: string): string | number | null {
+    const path = (url || '').split('?')[0];
+    const parts = path.split('/').filter(Boolean);
+    if (!parts.length) return null;
+    const last = parts[parts.length - 1];
+    if (last === 'imagen' && parts.length >= 2) {
+      const prev = parts[parts.length - 2];
+      const n = Number(prev);
+      return Number.isFinite(n) ? n : decodeURIComponent(prev);
+    }
+    if (!last || last === 'lote' || last === 'abonos' || last === 'items') return null;
+    const n = Number(last);
+    if (Number.isFinite(n) && String(n) === last) return n;
+    try {
+      return decodeURIComponent(last);
+    } catch {
+      return last;
+    }
+  }
+
+  private sameId(a: unknown, b: string | number): boolean {
+    return String(a) === String(b);
   }
 
   private async appendToListCache(url: string, rows: unknown[]): Promise<void> {
@@ -626,6 +877,135 @@ export class OfflineService {
     const cached = (await this.getCached<unknown[]>('GET', url)) || [];
     const list = Array.isArray(cached) ? cached : [];
     await this.putCache('GET', url, 200, [...rows, ...list]);
+  }
+
+  private async upsertInListCache(
+    url: string,
+    id: string | number,
+    row: Record<string, unknown>
+  ): Promise<void> {
+    const cached = (await this.getCached<unknown[]>('GET', url)) || [];
+    const list = Array.isArray(cached) ? [...cached] : [];
+    const idx = list.findIndex((x) => this.sameId((x as { id?: unknown })?.id, id));
+    if (idx >= 0) {
+      list[idx] = { ...(list[idx] as object), ...row, id };
+    } else {
+      list.unshift({ ...row, id });
+    }
+    await this.putCache('GET', url, 200, list);
+  }
+
+  private async removeFromListCache(url: string, id: string | number): Promise<void> {
+    const cached = await this.getCached<unknown[]>('GET', url);
+    if (!Array.isArray(cached)) return;
+    await this.putCache(
+      'GET',
+      url,
+      200,
+      cached.filter((x) => !this.sameId((x as { id?: unknown })?.id, id))
+    );
+  }
+
+  private async removeFromApartadosMovimientos(id: string | number): Promise<void> {
+    const cached = await this.getCached<Record<string, unknown>>('GET', '/api/apartados');
+    if (!cached || typeof cached !== 'object') return;
+    const movimientos = Array.isArray(cached['movimientos'])
+      ? (cached['movimientos'] as Array<Record<string, unknown>>)
+      : [];
+    await this.putCache('GET', '/api/apartados', 200, {
+      ...cached,
+      movimientos: movimientos.filter((m) => !this.sameId(m['id'], id)),
+    });
+  }
+
+  private async upsertApartadoMovimiento(
+    id: string | number,
+    row: Record<string, unknown>
+  ): Promise<void> {
+    const cached = await this.getCached<Record<string, unknown>>('GET', '/api/apartados');
+    if (!cached || typeof cached !== 'object') return;
+    const movimientos = Array.isArray(cached['movimientos'])
+      ? [...(cached['movimientos'] as Array<Record<string, unknown>>)]
+      : [];
+    const idx = movimientos.findIndex((m) => this.sameId(m['id'], id));
+    if (idx >= 0) movimientos[idx] = { ...movimientos[idx], ...row, id };
+    else movimientos.unshift({ ...row, id });
+    await this.putCache('GET', '/api/apartados', 200, { ...cached, movimientos });
+  }
+
+  private plainBody(body: unknown): unknown {
+    if (this.isSerializedFormData(body)) return this.formDataPreview(body);
+    return body;
+  }
+
+  private formDataPreview(body: unknown): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    if (typeof FormData !== 'undefined' && body instanceof FormData) {
+      body.forEach((v, k) => {
+        if (typeof v === 'string') out[k] = v;
+        else if (v && typeof v === 'object' && 'name' in v) out[k] = (v as File).name;
+      });
+      return out;
+    }
+    if (this.isSerializedFormData(body)) {
+      for (const e of body.entries) {
+        out[e.name] = typeof e.value === 'string' ? e.value : e.value.name;
+      }
+    }
+    return out;
+  }
+
+  private isSerializedFormData(
+    body: unknown
+  ): body is {
+    __formData: true;
+    entries: Array<{
+      name: string;
+      value: string | { __file: true; name: string; type: string; data: ArrayBuffer };
+    }>;
+  } {
+    return !!(
+      body &&
+      typeof body === 'object' &&
+      (body as { __formData?: boolean }).__formData === true &&
+      Array.isArray((body as { entries?: unknown }).entries)
+    );
+  }
+
+  private async serializeBodyForQueue(body: unknown): Promise<unknown> {
+    if (body == null) return null;
+    if (typeof FormData === 'undefined' || !(body instanceof FormData)) return body;
+    const entries: Array<{
+      name: string;
+      value: string | { __file: true; name: string; type: string; data: ArrayBuffer };
+    }> = [];
+    for (const [name, value] of body.entries()) {
+      if (typeof value === 'string') {
+        entries.push({ name, value });
+        continue;
+      }
+      const file = value as File;
+      const data = await file.arrayBuffer();
+      entries.push({
+        name,
+        value: { __file: true, name: file.name || 'file', type: file.type || 'application/octet-stream', data },
+      });
+    }
+    return { __formData: true, entries };
+  }
+
+  private deserializeBodyFromQueue(body: unknown): unknown {
+    if (!this.isSerializedFormData(body)) return body;
+    const fd = new FormData();
+    for (const e of body.entries) {
+      if (typeof e.value === 'string') {
+        fd.append(e.name, e.value);
+        continue;
+      }
+      const blob = new Blob([e.value.data], { type: e.value.type || 'application/octet-stream' });
+      fd.append(e.name, blob, e.value.name || 'file');
+    }
+    return fd;
   }
 
   private async patchApartadosCache(body: unknown): Promise<void> {

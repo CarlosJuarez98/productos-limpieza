@@ -1081,10 +1081,10 @@ input[readonly] {
    */
   .toolbar-sticky-shell {
     position: sticky;
-    top: -0.5rem;
+    top: -0.55rem;
     z-index: 5;
-    margin: -0.5rem -0.6rem 0.75rem;
-    padding: 0.55rem 0.6rem 0.65rem;
+    margin: -0.55rem -0.75rem 0.75rem;
+    padding: 0.55rem 0.75rem 0.65rem;
     background: #fff;
     border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
     isolation: isolate;

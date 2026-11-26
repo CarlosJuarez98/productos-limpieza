@@ -14,13 +14,13 @@
     <div class="offline-banner-text">
       @if (!enLinea) {
         <strong>Sin conexión.</strong>
-        <span>{{ offlineMsg || 'Los registros se ven en cada pantalla.' }}</span>
+        <span>{{ offlineMsg || 'Puedes agregar, editar y borrar; se suben solos al volver la red.' }}</span>
       } @else if (sincronizando) {
         <strong>Sincronizando…</strong>
         <span>{{ pendientes }} pendiente(s)</span>
       } @else if (pendientes > 0) {
         <strong>{{ pendientes }} cambio(s) pendiente(s).</strong>
-        <span>{{ offlineMsg || 'Se suben al recuperar la red.' }}</span>
+        <span>{{ offlineMsg || 'Se suben solos; no hace falta repetirlos.' }}</span>
       } @else if (offlineMsg) {
         <span>{{ offlineMsg }}</span>
       }

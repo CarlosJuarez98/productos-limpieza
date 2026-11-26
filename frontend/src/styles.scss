@@ -1780,6 +1780,13 @@ button.chip.ghost:hover {
 }
 
 @media (max-width: 767px) {
+  button,
+  a,
+  .modo-chip,
+  .bn-more {
+    touch-action: manipulation;
+  }
+
   button:not(.icon-btn):not(.icono):not(.clearable-x):not(.ac-clear):not(.btn-agregar-linea):not(.linkish):not(.panel-toggle):not(.btn-guardar-filas):not(.btn-cancelar-ticket):not(.cal-dia):not(.cal-nav):not(.rango-trigger):not(.fecha-trigger):not(.monto-sumar) {
     min-height: 2.75rem;
   }
@@ -1915,23 +1922,33 @@ button.chip.ghost:hover {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: stretch;
-    gap: 0.4rem;
-    /* In-flow single row: fits above bottom-nav after Total; avoids mid-screen overlays */
-    position: static;
-    z-index: auto;
-    margin-top: 0.55rem;
-    margin-left: 0;
-    margin-right: 0;
-    padding: 0.35rem 0 0.15rem;
-    background: transparent;
+    gap: 0.45rem;
+    /*
+     * Sticky al fondo del main (arriba del bottom-nav): pulgar del S25 Ultra / Android.
+     * El padding-bottom del main ya reserva la franja del nav + safe-area.
+     */
+    position: sticky;
+    bottom: 0.15rem;
+    z-index: 14;
+    margin-top: 0.65rem;
+    margin-left: -0.15rem;
+    margin-right: -0.15rem;
+    padding: 0.45rem 0.15rem 0.35rem;
+    background:
+      linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg) 88%, #fff) 28%, var(--bg) 100%);
     border: none;
     border-radius: 0;
     box-shadow: none;
     backdrop-filter: none;
-    max-width: 100%;
+    max-width: none;
     min-width: 0;
-    width: 100%;
+    width: auto;
     box-sizing: border-box;
+  }
+
+  body.captura-teclado .cta-bar-mobile {
+    bottom: 0.1rem;
+    padding-bottom: 0.25rem;
   }
 
   .cta-bar-mobile:has(> button.btn-cancelar-ticket),
@@ -1943,10 +1960,10 @@ button.chip.ghost:hover {
   .cta-bar-mobile > button.btn-agregar-linea {
     grid-column: 1;
     grid-row: 1;
-    width: 2.65rem;
-    height: 2.65rem;
-    min-width: 2.65rem;
-    min-height: 2.65rem;
+    width: 3rem;
+    height: 3rem;
+    min-width: 3rem;
+    min-height: 3rem;
     border-radius: 999px;
     flex: 0 0 auto;
   }
@@ -1957,9 +1974,10 @@ button.chip.ghost:hover {
     grid-row: 1;
     width: 100%;
     min-width: 0;
-    min-height: 2.65rem;
+    min-height: 3rem;
     border-radius: 999px;
-    font-size: 0.92rem;
+    font-size: 0.98rem;
+    font-weight: 750;
     flex: none;
   }
 
@@ -2054,6 +2072,71 @@ button.chip.ghost:hover {
     padding: 0.35rem 0.5rem !important;
     margin-bottom: 0.4rem !important;
     line-height: 1.3 !important;
+  }
+}
+
+/*
+ * Teléfonos anchos / altos (Galaxy S25 Ultra ~480×1040 CSS):
+ * más aire útil, targets de pulgar y menos “vacío” vertical.
+ */
+@media (max-width: 767px) and (min-width: 400px) {
+  html,
+  body {
+    font-size: 16px;
+  }
+
+  .page-title {
+    font-size: 1.22rem !important;
+    margin-bottom: 0.4rem !important;
+  }
+
+  .panel {
+    padding: 0.7rem 0.85rem;
+  }
+
+  .hist-cards {
+    gap: 0.55rem;
+  }
+
+  .hist-cards > li {
+    padding: 0.8rem 0.9rem;
+  }
+
+  .modo-chip {
+    min-height: 2.35rem;
+    padding: 0.4rem 0.7rem;
+    font-size: 0.84rem;
+  }
+
+  .cta-bar-mobile {
+    gap: 0.5rem;
+    padding: 0.5rem 0.2rem 0.4rem;
+  }
+
+  .cta-bar-mobile > button.btn-agregar-linea {
+    width: 3.15rem;
+    height: 3.15rem;
+    min-width: 3.15rem;
+    min-height: 3.15rem;
+  }
+
+  .cta-bar-mobile > button.btn-guardar-filas,
+  .cta-bar-mobile > button:not(.btn-agregar-linea):not(.secondary):not(.danger):not(.btn-cancelar-ticket) {
+    min-height: 3.15rem;
+    font-size: 1.02rem;
+  }
+}
+
+@media (max-width: 767px) and (min-height: 860px) {
+  /* Pantalla alta: compactar huecos entre bloques colapsables */
+  .panel + .panel,
+  section.panel {
+    margin-top: 0.7rem !important;
+  }
+
+  .panel-toggle {
+    min-height: 2.75rem;
+    padding: 0.55rem 0.7rem;
   }
 }
 

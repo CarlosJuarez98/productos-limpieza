@@ -805,8 +805,8 @@ td.fecha-naranja {
     position: sticky;
     top: 0;
     z-index: 16;
-    margin: -0.5rem -0.6rem 0.5rem;
-    padding: 0.5rem 0.6rem 0.55rem;
+    margin: -0.55rem -0.75rem 0.55rem;
+    padding: 0.5rem 0.75rem 0.55rem;
     isolation: isolate;
     max-width: none;
     width: auto;
@@ -841,84 +841,82 @@ td.fecha-naranja {
     gap: 0.45rem;
   }
 
-  /* Tipo de venta fijo bajo fecha/totales (línea activa); no tapa el teclado */
+  /*
+   * Modos en la card (no en sticky): se ven con el teclado abierto
+   * sin tener que ocultarlo para tocar Casa / Pesos / Menudeo / Mayoreo.
+   */
   .modos-dock {
+    display: none !important;
+  }
+
+  .linea-top {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem 0.45rem;
-    margin-top: 0.45rem;
-    padding-top: 0.45rem;
-    border-top: 1px solid color-mix(in srgb, var(--line) 70%, #fff);
-  }
-
-  /*
-   * Con teclado: quitar corte/fecha/totales.
-   * Header Amorcas y bottom-nav se ocultan vía body.captura-teclado.
-   * Modos en una sola fila compacta.
-   */
-  .ventas-fijo.teclado-abierto {
-    padding: 0.28rem 0.5rem 0.3rem;
-    margin-bottom: 0.25rem;
-  }
-
-  .ventas-fijo.teclado-abierto .page-title,
-  .ventas-fijo.teclado-abierto .corte-aviso,
-  .ventas-fijo.teclado-abierto .captura-head {
-    display: none;
-  }
-
-  .ventas-fijo.teclado-abierto .modos-dock {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-    flex-wrap: nowrap;
-    gap: 0.25rem;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .ventas-fijo.teclado-abierto .modos-dock-label {
-    flex: 0 0 auto;
-    font-size: 0.65rem;
-  }
-
-  .ventas-fijo.teclado-abierto .modos-dock .modo-chips {
-    flex-wrap: nowrap;
-  }
-
-  .ventas-fijo.teclado-abierto .modos-dock .modo-chip {
-    padding: 0.22rem 0.4rem;
-    font-size: 0.68rem;
-    min-height: 1.65rem;
-    white-space: nowrap;
-  }
-
-  .ventas-fijo.teclado-abierto::before {
-    display: none;
-  }
-
-  .modos-dock-label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--muted);
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-  }
-
-  .modos-dock .modo-chips {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .modos-dock .modo-chip {
-    padding: 0.32rem 0.55rem;
-    font-size: 0.78rem;
-    min-height: 2rem;
+    gap: 0.35rem 0.4rem;
   }
 
   .linea-top .modo-chips-en-card {
+    display: flex;
+    flex: 1 1 100%;
+    order: 3;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 0.28rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.05rem;
+  }
+
+  .linea-top .modo-chips-en-card .modo-chip {
+    flex: 1 1 0;
+    min-width: 3.6rem;
+    padding: 0.38rem 0.35rem;
+    font-size: 0.74rem;
+    min-height: 2.15rem;
+    white-space: nowrap;
+  }
+
+  .linea-top .linea-num {
+    order: 1;
+  }
+
+  .linea-top .tarjeta-btn {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .linea-top .quitar {
+    order: 2;
+  }
+
+  /*
+   * Con teclado: ocultar sticky por completo (modos van en la card).
+   * Header Amorcas y bottom-nav se ocultan vía body.captura-teclado.
+   */
+  .ventas-fijo.teclado-abierto {
     display: none;
+  }
+
+  /* Mayoreo: cantidad | precio u. arriba; total cobrado ancho completo */
+  .linea-card:has(.pista-mayoreo) .linea-grid,
+  .linea-card.modo-mayoreo .linea-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem 0.55rem;
+  }
+
+  .linea-card:has(.pista-mayoreo) .total-campo,
+  .linea-card.modo-mayoreo .total-campo {
+    grid-column: 1 / -1;
+  }
+
+  .pista-mayoreo {
+    margin-top: 0.35rem;
+    padding: 0.4rem 0.55rem;
+    border-radius: 0.45rem;
+    background: color-mix(in srgb, var(--accent) 8%, #fff);
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+    font-size: 0.78rem;
   }
 
   .totales-rapidos {
@@ -967,12 +965,56 @@ td.fecha-naranja {
   }
 
   .linea-card {
-    padding: 0.5rem 0.6rem;
+    padding: 0.6rem 0.7rem 0.65rem;
   }
 
   .corte-aviso {
     padding: 0.4rem 0.55rem;
     margin-bottom: 0.45rem;
+  }
+
+  /* S25 Ultra / anchos: chips y totales aprovechan el ancho sin verse apretados */
+  @media (min-width: 400px) {
+    .linea-top .modo-chips-en-card {
+      flex-wrap: nowrap;
+      gap: 0.35rem;
+    }
+
+    .linea-top .modo-chips-en-card .modo-chip {
+      flex: 1 1 0;
+      min-width: 0;
+      font-size: 0.8rem;
+      min-height: 2.35rem;
+      padding: 0.4rem 0.4rem;
+    }
+
+    .tot-chip {
+      padding: 0.4rem 0.65rem;
+    }
+
+    .tot-chip strong {
+      font-size: 1.2rem;
+    }
+
+    .linea-grid {
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem 0.65rem;
+    }
+
+    .linea-card.modo-mayoreo .linea-grid,
+    .linea-card:has(.pista-mayoreo) .linea-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .linea-card.modo-mayoreo .total-campo,
+    .linea-card:has(.pista-mayoreo) .total-campo,
+    .linea-grid > .total-campo {
+      grid-column: 1 / -1;
+    }
+
+    .campo-cantidad {
+      grid-column: auto;
+    }
   }
 }
 

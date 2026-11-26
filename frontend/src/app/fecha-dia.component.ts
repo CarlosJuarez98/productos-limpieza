@@ -114,7 +114,7 @@ const MESES = [
           }
         </div>
         <div class="cal-grid">
-          @for (c of celdas; track c.iso) {
+          @for (c of celdasCache; track c.iso) {
             @if (c.fueraMes) {
               <span class="cal-dia cal-vacio" aria-hidden="true"></span>
             } @else {
@@ -229,14 +229,29 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
   vistaMes = 0;
   hoy = '';
   popStyle: Record<string, string> = {};
+  /** Cache: el getter recreaba 42 celdas en cada CD y trababa el móvil. */
+  celdasCache: Celda[] = [];
+  puedeMesAnterior = true;
+  puedeMesSiguiente = true;
 
   private embedded?: EmbeddedViewRef<void>;
   private escuchandoScroll = false;
+  private abiertoEn = 0;
   private onChange: (v: string) => void = () => {};
   private onTouched: () => void = () => {};
 
-  private readonly onScrollCapture = (): void => {
-    if (this.abierto) this.ngZone.run(() => this.cerrar());
+  private readonly onScrollCapture = (ev: Event): void => {
+    if (!this.abierto) return;
+    // Al abrir, el layout a veces dispara scroll; no cerrar de inmediato.
+    if (Date.now() - this.abiertoEn < 350) return;
+    const t = ev.target;
+    if (
+      t instanceof Node &&
+      this.embedded?.rootNodes.some((n) => n instanceof Node && n.contains(t))
+    ) {
+      return;
+    }
+    this.ngZone.run(() => this.cerrar());
   };
 
   constructor(
@@ -256,6 +271,7 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
 
   writeValue(v: string | null): void {
     this.valor = v || '';
+    if (this.abierto) this.rebuildCeldas();
   }
 
   registerOnChange(fn: (v: string) => void): void {
@@ -278,17 +294,7 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
     return `${MESES[this.vistaMes]} ${this.vistaAnio}`;
   }
 
-  get puedeMesAnterior(): boolean {
-    const p = desplazarMes(this.vistaAnio, this.vistaMes, -1);
-    return mesTieneDiaPermitido(p.anio, p.mes, (iso) => this.fechaBloqueada(iso));
-  }
-
-  get puedeMesSiguiente(): boolean {
-    const p = desplazarMes(this.vistaAnio, this.vistaMes, 1);
-    return mesTieneDiaPermitido(p.anio, p.mes, (iso) => this.fechaBloqueada(iso));
-  }
-
-  get celdas(): Celda[] {
+  private rebuildCeldas(): void {
     const first = new Date(this.vistaAnio, this.vistaMes, 1);
     const weekday = (first.getDay() + 6) % 7;
     const start = new Date(this.vistaAnio, this.vistaMes, 1 - weekday);
@@ -303,7 +309,15 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
         disabled: this.fechaBloqueada(iso),
       });
     }
-    return out;
+    this.celdasCache = out;
+    const ant = desplazarMes(this.vistaAnio, this.vistaMes, -1);
+    const sig = desplazarMes(this.vistaAnio, this.vistaMes, 1);
+    this.puedeMesAnterior = mesTieneDiaPermitido(ant.anio, ant.mes, (iso) =>
+      this.fechaBloqueada(iso)
+    );
+    this.puedeMesSiguiente = mesTieneDiaPermitido(sig.anio, sig.mes, (iso) =>
+      this.fechaBloqueada(iso)
+    );
   }
 
   @HostListener('document:click', ['$event'])
@@ -356,7 +370,9 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
     );
     this.vistaAnio = vista.anio;
     this.vistaMes = vista.mes;
+    this.rebuildCeldas();
     this.abierto = true;
+    this.abiertoEn = Date.now();
     this.montarPop();
     this.ponerScrollListener();
     requestAnimationFrame(() => {
@@ -378,6 +394,7 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
     const p = desplazarMes(this.vistaAnio, this.vistaMes, -1);
     this.vistaAnio = p.anio;
     this.vistaMes = p.mes;
+    this.rebuildCeldas();
     this.embedded?.detectChanges();
   }
 
@@ -386,6 +403,7 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
     const p = desplazarMes(this.vistaAnio, this.vistaMes, 1);
     this.vistaAnio = p.anio;
     this.vistaMes = p.mes;
+    this.rebuildCeldas();
     this.embedded?.detectChanges();
   }
 
@@ -447,7 +465,12 @@ export class FechaDiaComponent implements OnDestroy, ControlValueAccessor {
 
   private ponerScrollListener(): void {
     if (this.escuchandoScroll) return;
-    document.addEventListener('scroll', this.onScrollCapture, true);
+    this.ngZone.runOutsideAngular(() => {
+      document.addEventListener('scroll', this.onScrollCapture, {
+        capture: true,
+        passive: true,
+      });
+    });
     this.escuchandoScroll = true;
   }
 

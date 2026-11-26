@@ -371,6 +371,12 @@ tr.bajo > td:not(.col-propia) {
   grid-template-columns: 1fr;
   gap: 0.5rem;
   margin-top: 0.55rem;
+  /* Al insertar una card con «+», no anclar el scroll al botón de abajo. */
+  overflow-anchor: none;
+}
+
+.captura-panel {
+  padding-bottom: 1rem;
 }
 
 @media (min-width: 1025px) {
@@ -971,10 +977,15 @@ tr.editando-fila.bajo > td:not(.col-propia) {
 
   .linea-grid {
     grid-template-columns: 1fr 1fr;
-    gap: 0.4rem;
+    gap: 0.45rem 0.55rem;
   }
 
+  /* Cantidad | Precio → Total ancho → Última | Subió → Traspasar */
   .linea-grid > .total-campo {
+    grid-column: 1 / -1;
+  }
+
+  .linea-grid > .campo-traspaso {
     grid-column: 1 / -1;
   }
 
@@ -1049,6 +1060,7 @@ tr.editando-fila.bajo > td:not(.col-propia) {
   .total-lote {
     order: 0;
     flex: 0 0 auto;
+    margin-left: auto;
     padding: 0.3rem 0.55rem;
     min-width: 5.5rem;
     font-size: 0.68rem !important;
@@ -1077,6 +1089,168 @@ tr.editando-fila.bajo > td:not(.col-propia) {
     font-size: 0.78rem !important;
     line-height: 1.25 !important;
     margin: 0.25rem 0 !important;
+  }
+}
+
+/* Móvil: teclado + layout limpio (mismo patrón que Ventas) */
+@media (max-width: 767px) {
+  .entradas-fijo {
+    position: sticky;
+    top: 0;
+    z-index: 16;
+    margin: -0.55rem -0.75rem 0.55rem;
+    padding: 0.5rem 0.75rem 0.55rem;
+    isolation: isolate;
+    max-width: none;
+    width: auto;
+    box-sizing: border-box;
+  }
+
+  .entradas-fijo .page-title {
+    margin-bottom: 0.3rem;
+    font-size: 1.15rem;
+  }
+
+  /*
+   * Con teclado: ocultar sticky fecha/total.
+   * Header Amorcas y bottom-nav se ocultan vía body.captura-teclado.
+   */
+  .entradas-fijo.teclado-abierto {
+    display: none;
+  }
+
+  .captura-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+    padding-bottom: 0.35rem;
+  }
+
+  .captura-resumen {
+    border-radius: 1.05rem;
+    padding: 0.55rem 0.7rem;
+  }
+
+  .captura-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .total-lote {
+    border-radius: 0.9rem;
+    box-shadow: 0 6px 14px rgba(22, 40, 33, 0.04);
+  }
+
+  .total-lote strong {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .lote-cards {
+    gap: 0.7rem;
+  }
+
+  .linea-card.ui-card,
+  .linea-card {
+    border-radius: 1.05rem;
+    border: 1px solid color-mix(in srgb, var(--line) 75%, #fff);
+    background:
+      linear-gradient(165deg, #fff 0%, color-mix(in srgb, var(--accent-soft) 40%, #fff) 100%);
+    box-shadow: 0 8px 20px rgba(22, 40, 33, 0.045);
+    padding: 0.6rem 0.75rem 0.65rem;
+    animation: entradas-fade-up 0.28s ease both;
+    animation-delay: 0s;
+  }
+
+  @media (min-width: 400px) {
+    .linea-grid {
+      gap: 0.5rem 0.7rem;
+    }
+
+    .total-lote {
+      min-width: 6.5rem;
+      padding: 0.35rem 0.7rem;
+    }
+
+    .total-lote strong {
+      font-size: 1.15rem !important;
+    }
+
+    .baston-opts .btn-baston {
+      min-height: 2.15rem;
+      font-size: 0.78rem;
+    }
+  }
+
+  .linea-card.con-traspaso {
+    background:
+      linear-gradient(165deg, #f5faf7 0%, color-mix(in srgb, var(--accent-soft) 55%, #fff) 100%);
+  }
+
+  .linea-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem 0.55rem;
+    align-items: end;
+  }
+
+  .linea-grid > .total-campo {
+    grid-column: 1 / -1;
+  }
+
+  .linea-grid > .campo-meta {
+    min-width: 0;
+  }
+
+  .linea-grid > .campo-meta .dato-fijo {
+    min-height: 2.35rem !important;
+    display: flex;
+    align-items: center;
+  }
+
+  .linea-grid > .campo-traspaso {
+    grid-column: 1 / -1;
+  }
+
+  .baston-opts {
+    width: 100%;
+    max-width: 100%;
+    justify-content: stretch;
+  }
+
+  .baston-opts .btn-baston {
+    flex: 1 1 0;
+    text-align: center;
+  }
+
+  .lote-actions.cta-bar-mobile {
+    display: grid;
+  }
+
+  .corte-aviso {
+    padding: 0.4rem 0.55rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .traspaso-opcion {
+    border-radius: 0.9rem;
+    padding: 0.65rem 0.75rem;
+  }
+}
+
+@keyframes entradas-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linea-card {
+    animation: none !important;
   }
 }
 
@@ -2116,6 +2290,11 @@ tr.editando-fila.bajo > td:not(.col-propia) {
     top: 0;
     z-index: 4;
     margin: 0 -0.15rem 0.55rem;
+  }
+
+  /* Con teclado no competir con la franja de captura. */
+  :host-context(body.captura-teclado) .prep-seg {
+    position: static;
   }
 
   .form-prep-card {
