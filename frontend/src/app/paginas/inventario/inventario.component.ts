@@ -238,8 +238,12 @@ export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
     // No recalcular con teclado/foco: encoge la vista y tira el botón Siguiente.
     if (this.evitarReflowPaginador()) return;
     const movil = window.matchMedia('(max-width: 767px)').matches;
-    const shell = this.listaResultados?.nativeElement;
-    if (shell) shell.style.minHeight = '';
+    const shell = this.listaResultados?.nativeElement as HTMLElement | undefined;
+    if (shell) {
+      shell.style.minHeight = '';
+      shell.style.height = '';
+      shell.style.maxHeight = '';
+    }
 
     if (!movil) {
       const main = document.querySelector('main') as HTMLElement | null;
@@ -252,18 +256,25 @@ export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const main = document.querySelector('main') as HTMLElement | null;
     const mainH = main?.clientHeight || window.innerHeight || 640;
+    // Encajar el shell en el main visible (arriba del bottom-nav) para que
+    // Siguiente quede fijo al pie del listado, no flotando sobre el menú.
+    if (shell && main) {
+      const top = shell.getBoundingClientRect().top;
+      const mainBottom = main.getBoundingClientRect().bottom;
+      const h = Math.max(260, Math.floor(mainBottom - top - 2));
+      shell.style.height = `${h}px`;
+      shell.style.maxHeight = `${h}px`;
+      shell.style.minHeight = '0';
+    }
     const toolbar = shell?.querySelector('.toolbar-sticky-shell') as HTMLElement | null;
     const pagEl = shell?.querySelector('.inv-paginador-fijo') as HTMLElement | null;
-    const title = document.querySelector('h2.page-title') as HTMLElement | null;
-    const toggle = document.getElementById('inv-lista-top');
     const margenPanel = shell?.querySelector('.margen-panel') as HTMLElement | null;
 
     const toolbarH =
       (toolbar?.offsetHeight || 96) + (margenPanel?.offsetHeight || 0);
     const pagH = Math.max(pagEl?.offsetHeight || 0, 72);
-    const arriba =
-      (title?.offsetHeight || 36) + (toggle?.offsetHeight || 48) + 12;
-    const usable = Math.max(120, mainH - arriba - toolbarH - pagH);
+    const shellH = shell?.clientHeight || mainH;
+    const usable = Math.max(120, shellH - toolbarH - pagH - 8);
 
     let cardStep = 108;
     const cards = shell?.querySelectorAll('.hist-cards > li:not(.vacio)');
