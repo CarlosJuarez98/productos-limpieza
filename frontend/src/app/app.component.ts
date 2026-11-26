@@ -242,6 +242,8 @@ export class AppComponent implements AfterViewInit, OnDestroy {
         this.enLinea = v;
         this.offlineBanner = !v;
         if (v) void this.offline.flush();
+        // Por si el SO ya recuperó WiFi/datos y el flag quedó atrasado.
+        else this.offline.reconcileConnectivity();
       }),
       this.offline.pendingCount$.subscribe((n) => (this.pendientes = n)),
       this.offline.syncing$.subscribe((v) => (this.sincronizando = v)),

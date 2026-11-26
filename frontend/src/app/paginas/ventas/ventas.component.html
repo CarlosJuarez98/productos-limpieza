@@ -69,6 +69,7 @@
         [attr.id]="'linea-' + l.key"
         [class.stock-warn]="excedeStock(l, i)"
         [class.linea-modo-activa]="lineaModoKey === l.key"
+        [class.modo-mayoreo]="l.modo === 'MAYOREO'"
         [style.--i]="i"
         (focusin)="activarLineaModo(l.key)"
         (pointerdown)="activarLineaModo(l.key)"
@@ -181,7 +182,15 @@
           </label>
 
           <div class="campo">
-            <span class="campo-label">{{ esSinCobro(l) ? 'Costo' : 'Precio' }}</span>
+            <span class="campo-label">
+              @if (esSinCobro(l)) {
+                Costo
+              } @else if (esMayoreo(l) || esSoloCabeza(l)) {
+                Precio u.
+              } @else {
+                Precio
+              }
+            </span>
             @if (esSinCobro(l)) {
               @if (precioCompraDe(l) > 0) {
                 <div class="precio-fijo money">${{ precioCompraDe(l) | number: '1.2-2' }}
@@ -222,7 +231,15 @@
           </div>
 
           <div class="campo total-campo">
-            <span class="campo-label">{{ esSinCobro(l) ? 'Nos cuesta' : 'Total' }}</span>
+            <span class="campo-label">
+              @if (esSinCobro(l)) {
+                Nos cuesta
+              } @else if (esMayoreo(l) && !tienePrecioManual(l)) {
+                Total cobrado
+              } @else {
+                Total
+              }
+            </span>
             @if (esSinCobro(l)) {
               @if (costoEstimado(l) != null) {
                 <div class="total-fijo money costo">${{ costoEstimado(l) | number: '1.2-2' }}</div>
@@ -267,7 +284,7 @@
         }
         @if (esMayoreo(l) && l.productoId != null && pistaPrecioMayoreo(l) !== 'unitario') {
           <p class="pista-mayoreo muted" [title]="tituloPistaMayoreo(l)">
-            Lista mayoreo: {{ pistaPrecioMayoreo(l) }}
+            Lista ≥5 / ≥10 L: {{ pistaPrecioMayoreo(l) }} · escribe precio u. o el total cobrado
           </p>
         }
         @if (avisoStock(l, i); as aviso) {

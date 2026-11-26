@@ -18,14 +18,6 @@ function isAuth(url: string): boolean {
   return url.includes('/api/auth/');
 }
 
-/** Mutaciones que necesitan respuesta real del servidor (archivos / IDs). */
-function isServerOnlyMutation(url: string): boolean {
-  return (
-    url.includes('/api/publicidad/categorias') ||
-    url.includes('/api/publicidad/galeria')
-  );
-}
-
 function isMutation(method: string): boolean {
   const m = method.toUpperCase();
   return m === 'POST' || m === 'PUT' || m === 'PATCH' || m === 'DELETE';
@@ -94,17 +86,7 @@ function offlineMutation$(
   url: string,
   body: unknown
 ): Observable<HttpResponse<unknown>> {
-  if (isServerOnlyMutation(url)) {
-    return throwError(
-      () =>
-        new HttpErrorResponse({
-          status: 0,
-          statusText: 'Offline',
-          url,
-          error: { error: 'Necesitas conexión para guardar categorías o galería de publicidad.' },
-        })
-    );
-  }
+  // Toda mutación se encola: se ve ya en pantalla y se sube al recuperar red.
   return from(offline.enqueueQuick(method, url, body));
 }
 
@@ -142,17 +124,22 @@ export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     timeout({ first: NET_TIMEOUT_MS }),
     tap((event) => {
-      if (event instanceof HttpResponse && method === 'GET' && event.status >= 200 && event.status < 300) {
-        void offline.putCache(method, url, event.status, event.body);
+      if (event instanceof HttpResponse && event.status >= 200 && event.status < 300) {
+        // Cualquier OK cancela un blip de WiFi y quita el banner offline.
+        offline.markOnline();
+        if (method === 'GET') {
+          void offline.putCache(method, url, event.status, event.body);
+        }
       }
     }),
     catchError((err: unknown) => {
       if (!isNetworkFailure(err)) {
         return throwError(() => err);
       }
-      // Timeout ≠ avión: no marcar offline (ATP lento).
-      if (!isTimeout(err)) {
-        offline.markOffline();
+      // Timeout / 502–504 = servidor o ATP lento: seguir “en línea”, solo usar cache.
+      // status 0 = posible corte real; debounce (cambio de WiFi no debe mostrar offline).
+      if (!isTimeout(err) && err instanceof HttpErrorResponse && err.status === 0) {
+        offline.reportPossibleOffline();
       }
       if (isMutation(method)) {
         return offlineMutation$(offline, method, url, body);

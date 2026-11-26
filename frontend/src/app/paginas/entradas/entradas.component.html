@@ -1,4 +1,4 @@
-﻿<div class="entradas-fijo">
+﻿<div class="entradas-fijo" [class.teclado-abierto]="tecladoAbierto">
   <h2 class="page-title">Entrada de proveedor</h2>
 
   <div class="panel captura-resumen">
@@ -8,7 +8,7 @@
         <strong class="fecha-naranja-caja">{{ fechaUltimoCorte | fechaDmY }}</strong>
       </p>
     }
-    <div class="toolbar captura-meta">
+    <div class="captura-meta">
       <label class="fecha-field">
         Fecha
         <app-fecha-dia
@@ -30,13 +30,14 @@
   </div>
 </div>
 
-<section class="panel captura-panel">
+<section class="panel captura-panel panel-anim">
   <div class="lote-cards">
     @for (l of lineas; track l.key; let i = $index) {
       <article
-        class="linea-card"
+        class="linea-card ui-card"
         [id]="'linea-entrada-' + l.key"
         [attr.data-linea-key]="l.key"
+        [style.--i]="i"
         [class.warn]="cambioLinea(l) === 'SUBIO'"
         [class.bajo]="cambioLinea(l) === 'BAJO'"
         [class.con-traspaso]="l.tambienTraspasar"
@@ -174,7 +175,7 @@
             </div>
           </label>
 
-          <div class="campo">
+          <div class="campo campo-meta campo-ultima">
             <span class="campo-label">Última</span>
             @if (ultimaCompra(l.productoId) != null) {
               <div class="dato-fijo money muted">${{ ultimaCompra(l.productoId) | number: '1.2-2' }}</div>
@@ -183,7 +184,7 @@
             }
           </div>
 
-          <div class="campo">
+          <div class="campo campo-meta campo-cambio">
             <span class="campo-label">¿Subió?</span>
             <div class="dato-fijo cambio-box">
               @switch (cambioLinea(l)) {
@@ -212,7 +213,7 @@
           </div>
 
           @if (l.tambienTraspasar) {
-            <label class="campo">
+            <label class="campo campo-traspaso">
               Traspasar
               <input
                 type="text"

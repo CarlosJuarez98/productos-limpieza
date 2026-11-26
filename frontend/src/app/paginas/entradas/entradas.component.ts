@@ -31,11 +31,16 @@ import {
   capturaGuardarScrollMain,
   capturaPaginaVisible,
   capturaRestaurarScrollMain,
+  capturaTecladoAbierto,
   enfocarPorAttr,
   esMovilTactil,
+  focoEnCapturaLinea,
+  observarTecladoCaptura,
   programarEnfoque,
+  programarQuitarCapturaTeclado,
   scrollCampoCaptura,
   scrollEnMain,
+  scrollLineaCapturaComfort,
 } from '../../captura-focus.util';
 
 interface LineaForm {
@@ -171,6 +176,10 @@ export class EntradasComponent implements OnInit, OnDestroy {
   private pullSub?: Subscription;
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
   private capturaMovil = capturaEsMovil();
+  /** Oculta sticky fecha/total con teclado para ver cantidad/precio. */
+  tecladoAbierto = false;
+  private tecladoCleanup?: () => void;
+  private tecladoUiTimer: ReturnType<typeof setTimeout> | null = null;
   fecha = this.hoyLocal();
   fechaMin: string | null = null;
   fechaUltimoCorte: string | null = null;
@@ -214,14 +223,109 @@ export class EntradasComponent implements OnInit, OnDestroy {
     this.alinearLineasViewport();
     this.cargar();
     this.pullSub = this.pullRefresh.refresh$.subscribe(() => this.cargar());
+    this.tecladoCleanup = observarTecladoCaptura(() => this.actualizarStickyTeclado(true));
   }
 
   ngOnDestroy(): void {
+    this.tecladoCleanup?.();
+    this.tecladoCleanup = undefined;
+    if (this.tecladoUiTimer != null) {
+      clearTimeout(this.tecladoUiTimer);
+      this.tecladoUiTimer = null;
+    }
+    document.body.classList.remove('captura-teclado');
     this.persistirBorrador();
     this.pullSub?.unsubscribe();
     if (this.draftTimer != null) clearTimeout(this.draftTimer);
     for (const t of this.prepLlegadaTimers) clearTimeout(t);
     this.prepLlegadaTimers = [];
+  }
+
+  /** Compacta sticky solo con teclado + foco en línea de captura. */
+  private actualizarStickyTeclado(recolocar = false): void {
+    if (!capturaPaginaVisible()) return;
+    const ae = document.activeElement;
+    const enLinea = focoEnCapturaLinea(ae);
+    const next = capturaTecladoAbierto() && enLinea;
+    const cerro = this.tecladoAbierto && !next;
+    if (next) {
+      if (this.tecladoUiTimer != null) {
+        clearTimeout(this.tecladoUiTimer);
+        this.tecladoUiTimer = null;
+      }
+      if (!this.tecladoAbierto) {
+        this.tecladoAbierto = true;
+        document.body.classList.add('captura-teclado');
+        this.cdr.detectChanges();
+      }
+    }
+    if (cerro) {
+      if (focoEnCapturaLinea()) {
+        this.tecladoAbierto = capturaTecladoAbierto();
+        document.body.classList.toggle('captura-teclado', this.tecladoAbierto);
+        this.cdr.detectChanges();
+        return;
+      }
+      if (this.tecladoUiTimer != null) clearTimeout(this.tecladoUiTimer);
+      this.tecladoUiTimer = programarQuitarCapturaTeclado(() => {
+        this.tecladoUiTimer = null;
+        this.tecladoAbierto = false;
+        document.body.classList.remove('captura-teclado');
+        this.cdr.detectChanges();
+        if (capturaPaginaVisible()) this.anclarLineaTrasTeclado();
+      });
+      return;
+    }
+    if (recolocar && next && ae instanceof HTMLInputElement) {
+      const forceTop =
+        ae.hasAttribute('data-cant-key') ||
+        ae.hasAttribute('data-precio-key') ||
+        ae.hasAttribute('data-total-key');
+      requestAnimationFrame(() => {
+        scrollCampoCaptura(ae, { forceTop });
+        setTimeout(() => scrollCampoCaptura(ae, { forceTop }), 120);
+        setTimeout(() => scrollCampoCaptura(ae, { forceTop }), 280);
+      });
+    }
+  }
+
+  /** Tras cerrar teclado: scroll cómodo a la línea activa. */
+  private anclarLineaTrasTeclado(): void {
+    if (!capturaPaginaVisible()) return;
+    if (capturaTecladoAbierto()) return;
+    if (focoEnCapturaLinea()) return;
+    const ae = document.activeElement;
+    const card =
+      ae instanceof HTMLElement ? ae.closest('.linea-card') : null;
+    const linea =
+      (card as HTMLElement | null) ||
+      document.getElementById(
+        'linea-entrada-' + (this.lineas[this.lineas.length - 1]?.key ?? '')
+      );
+    if (linea) scrollLineaCapturaComfort(linea);
+  }
+
+  @HostListener('document:focusin')
+  onFocusInTeclado(): void {
+    this.actualizarStickyTeclado(true);
+    setTimeout(() => this.actualizarStickyTeclado(true), 100);
+    setTimeout(() => this.actualizarStickyTeclado(true), 280);
+    setTimeout(() => this.actualizarStickyTeclado(true), 480);
+  }
+
+  @HostListener('document:focusout')
+  onFocusOutTeclado(): void {
+    setTimeout(() => {
+      if (focoEnCapturaLinea()) {
+        this.actualizarStickyTeclado(true);
+        return;
+      }
+      this.actualizarStickyTeclado(false);
+    }, 80);
+    setTimeout(() => {
+      if (focoEnCapturaLinea()) return;
+      this.actualizarStickyTeclado(false);
+    }, 350);
   }
 
   @HostListener('window:resize')

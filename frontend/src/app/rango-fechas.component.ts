@@ -105,7 +105,7 @@ const MESES = [
           }
         </div>
         <div class="cal-grid">
-          @for (c of celdas; track c.iso) {
+          @for (c of celdasCache; track c.iso) {
             @if (c.fueraMes) {
               <span class="cal-dia cal-vacio" aria-hidden="true"></span>
             } @else {
@@ -216,12 +216,26 @@ export class RangoFechasComponent implements OnDestroy {
   paso: 'desde' | 'hasta' = 'desde';
   hoy = '';
   popStyle: Record<string, string> = {};
+  /** Cache: evita reconstruir 42 celdas en cada CD (lag al elegir fechas en móvil). */
+  celdasCache: Celda[] = [];
+  puedeMesAnterior = true;
+  puedeMesSiguiente = true;
 
   private embedded?: EmbeddedViewRef<void>;
   private escuchandoScroll = false;
+  private abiertoEn = 0;
 
-  private readonly onScrollCapture = (): void => {
-    if (this.abierto) this.ngZone.run(() => this.cerrar());
+  private readonly onScrollCapture = (ev: Event): void => {
+    if (!this.abierto) return;
+    if (Date.now() - this.abiertoEn < 350) return;
+    const t = ev.target;
+    if (
+      t instanceof Node &&
+      this.embedded?.rootNodes.some((n) => n instanceof Node && n.contains(t))
+    ) {
+      return;
+    }
+    this.ngZone.run(() => this.cerrar());
   };
 
   constructor(
@@ -257,17 +271,7 @@ export class RangoFechasComponent implements OnDestroy {
     return 'Elige la fecha de fin';
   }
 
-  get puedeMesAnterior(): boolean {
-    const p = desplazarMes(this.vistaAnio, this.vistaMes, -1);
-    return mesTieneDiaPermitido(p.anio, p.mes, (iso) => this.fechaBloqueada(iso));
-  }
-
-  get puedeMesSiguiente(): boolean {
-    const p = desplazarMes(this.vistaAnio, this.vistaMes, 1);
-    return mesTieneDiaPermitido(p.anio, p.mes, (iso) => this.fechaBloqueada(iso));
-  }
-
-  get celdas(): Celda[] {
+  private rebuildCeldas(): void {
     const first = new Date(this.vistaAnio, this.vistaMes, 1);
     const weekday = (first.getDay() + 6) % 7;
     const start = new Date(this.vistaAnio, this.vistaMes, 1 - weekday);
@@ -282,7 +286,15 @@ export class RangoFechasComponent implements OnDestroy {
         disabled: this.fechaBloqueada(iso),
       });
     }
-    return out;
+    this.celdasCache = out;
+    const ant = desplazarMes(this.vistaAnio, this.vistaMes, -1);
+    const sig = desplazarMes(this.vistaAnio, this.vistaMes, 1);
+    this.puedeMesAnterior = mesTieneDiaPermitido(ant.anio, ant.mes, (iso) =>
+      this.fechaBloqueada(iso)
+    );
+    this.puedeMesSiguiente = mesTieneDiaPermitido(sig.anio, sig.mes, (iso) =>
+      this.fechaBloqueada(iso)
+    );
   }
 
   @HostListener('document:click', ['$event'])
@@ -333,7 +345,9 @@ export class RangoFechasComponent implements OnDestroy {
     );
     this.vistaAnio = vista.anio;
     this.vistaMes = vista.mes;
+    this.rebuildCeldas();
     this.abierto = true;
+    this.abiertoEn = Date.now();
     this.montarPop();
     this.ponerScrollListener();
     requestAnimationFrame(() => {
@@ -363,6 +377,7 @@ export class RangoFechasComponent implements OnDestroy {
     const p = desplazarMes(this.vistaAnio, this.vistaMes, -1);
     this.vistaAnio = p.anio;
     this.vistaMes = p.mes;
+    this.rebuildCeldas();
     this.embedded?.detectChanges();
   }
 
@@ -371,6 +386,7 @@ export class RangoFechasComponent implements OnDestroy {
     const p = desplazarMes(this.vistaAnio, this.vistaMes, 1);
     this.vistaAnio = p.anio;
     this.vistaMes = p.mes;
+    this.rebuildCeldas();
     this.embedded?.detectChanges();
   }
 
@@ -388,6 +404,7 @@ export class RangoFechasComponent implements OnDestroy {
       this.borradorDesde = c.iso;
       this.borradorHasta = '';
       this.paso = 'hasta';
+      this.rebuildCeldas();
       this.embedded?.detectChanges();
       return;
     }
@@ -474,7 +491,12 @@ export class RangoFechasComponent implements OnDestroy {
 
   private ponerScrollListener(): void {
     if (this.escuchandoScroll) return;
-    document.addEventListener('scroll', this.onScrollCapture, true);
+    this.ngZone.runOutsideAngular(() => {
+      document.addEventListener('scroll', this.onScrollCapture, {
+        capture: true,
+        passive: true,
+      });
+    });
     this.escuchandoScroll = true;
   }
 

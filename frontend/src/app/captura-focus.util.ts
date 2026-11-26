@@ -107,7 +107,10 @@ export function observarTecladoCaptura(
 
 /** Foco dentro de una línea/ticket de captura (producto, cantidad…). */
 export function focoEnCapturaLinea(el: Element | null = document.activeElement): boolean {
-  return !!(el instanceof HTMLElement && el.closest('.linea-card, .ticket, .producto-ac'));
+  return !!(
+    el instanceof HTMLElement &&
+    el.closest('.linea-card, .ticket, .producto-ac, .form-prep-card, .insumo-fila')
+  );
 }
 
 /** Contenedor de scroll de la app (evita pelear con body overflow:hidden). */
