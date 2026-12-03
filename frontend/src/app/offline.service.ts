@@ -40,6 +40,7 @@ export class OfflineService {
 
   private dbPromise: Promise<IDBDatabase> | null = null;
   private flushing = false;
+  private flushPromise: Promise<{ ok: number; fail: number }> | null = null;
   /** Evita banner offline al saltar de WiFi (blip de 1–2 s). */
   private offlineConfirmTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly offlineConfirmMs = 2800;
@@ -246,7 +247,27 @@ export class OfflineService {
       .sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  async flush(): Promise<{ ok: number; fail: number }> {
+  /**
+   * Sube la cola. Web Locks: dos pestañas/PWA abiertas no deben reproducir la misma cola a la vez
+   * (duplicaba altas en el servidor). La cola se relee dentro del candado.
+   */
+  flush(): Promise<{ ok: number; fail: number }> {
+    if (this.flushPromise) return this.flushPromise;
+    if (!this.online) return Promise.resolve({ ok: 0, fail: 0 });
+    const locks = (typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { locks?: LockManager }).locks
+      : undefined);
+    const run = () => this.flushInterno();
+    const p: Promise<{ ok: number; fail: number }> = locks
+      ? (locks.request('pl-offline-flush', run) as Promise<{ ok: number; fail: number }>)
+      : run();
+    this.flushPromise = p.finally(() => {
+      this.flushPromise = null;
+    });
+    return this.flushPromise;
+  }
+
+  private async flushInterno(): Promise<{ ok: number; fail: number }> {
     if (this.flushing) return { ok: 0, fail: 0 };
     if (!this.online) return { ok: 0, fail: 0 };
     this.flushing = true;
@@ -1069,8 +1090,23 @@ export class OfflineService {
           db.createObjectStore(STORE_QUEUE, { keyPath: 'id' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        // Si el navegador cierra/actualiza la conexión, reabrir en la próxima operación.
+        db.onversionchange = () => {
+          db.close();
+          this.dbPromise = null;
+        };
+        db.onclose = () => {
+          this.dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        // Un fallo al abrir no debe dejar la promesa rota para siempre.
+        this.dbPromise = null;
+        reject(req.error);
+      };
     });
     return this.dbPromise;
   }

@@ -115,6 +115,44 @@
   font-size: 0.9rem;
 }
 
+/* Etiqueta de origen del rubro + casilla De caja */
+.tag {
+  font-style: normal;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.tag-off {
+  background: color-mix(in srgb, var(--lime-soft) 55%, #fff);
+  color: #43690d;
+}
+
+.check-caja {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.check-caja input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+}
+
+.panel-independiente .form-grid {
+  margin-bottom: 0;
+}
+
 .btn-mini {
   min-height: 2rem;
   padding: 0.2rem 0.55rem;

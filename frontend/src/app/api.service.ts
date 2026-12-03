@@ -254,6 +254,10 @@ export class ApiService {
     return this.http.post<MovimientoCaja>(`${this.base}/caja/movimientos`, body);
   }
 
+  actualizarMovimientoCaja(id: number, body: unknown): Observable<MovimientoCaja> {
+    return this.http.put<MovimientoCaja>(`${this.base}/caja/movimientos/${id}`, body);
+  }
+
   eliminarMovimientoCaja(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/caja/movimientos/${id}`);
   }
@@ -304,12 +308,12 @@ export class ApiService {
     return this.http.put<Apartado>(`${this.base}/apartados/${id}`, body);
   }
 
-  crearApartadoRubro(nombre: string): Observable<ApartadoRubro> {
-    return this.http.post<ApartadoRubro>(`${this.base}/apartados/rubros`, { nombre });
+  crearApartadoRubro(nombre: string, liquidaCorte = true): Observable<ApartadoRubro> {
+    return this.http.post<ApartadoRubro>(`${this.base}/apartados/rubros`, { nombre, liquidaCorte });
   }
 
-  renombrarApartadoRubro(id: number, nombre: string): Observable<ApartadoRubro> {
-    return this.http.put<ApartadoRubro>(`${this.base}/apartados/rubros/${id}`, { nombre });
+  renombrarApartadoRubro(id: number, nombre: string, liquidaCorte: boolean): Observable<ApartadoRubro> {
+    return this.http.put<ApartadoRubro>(`${this.base}/apartados/rubros/${id}`, { nombre, liquidaCorte });
   }
 
   eliminarApartadoRubro(id: number): Observable<void> {

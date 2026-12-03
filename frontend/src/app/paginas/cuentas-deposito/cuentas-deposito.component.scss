@@ -1,30 +1,105 @@
-.hint {
-  margin: -0.25rem 0 1rem;
-  max-width: 40rem;
+/* Cuentas para depositar: formulario ordenado + tarjetas legibles. */
+
+.cta-panel {
+  border-radius: 1.15rem;
 }
 
-.form-grid {
+.cta-cab {
+  margin-bottom: 0.75rem;
+}
+
+.cta-cab h3 {
+  margin: 0;
+}
+
+.cta-cab .hint {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* --- Formulario: filas claras (2+1+1 · 2+2 · ancho · pie) --- */
+.cta-form {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
   align-items: end;
+  margin-bottom: 0;
 }
 
-.campo-ancho {
+.cta-form .span2 {
+  grid-column: span 2;
+}
+
+.cta-form .campo-ancho {
   grid-column: 1 / -1;
 }
 
-.check-activo {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding-bottom: 0.35rem;
+.cta-form > label {
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+}
+
+.cta-form > label > span {
+  color: var(--muted);
+}
+
+.cta-form > label:focus-within > span {
+  color: var(--accent);
+}
+
+.cta-form .campo-numero input {
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+
+.cta-form .check-activo {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  padding-bottom: 0.45rem;
+}
+
+.cta-form .check-activo input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--accent);
+}
+
+.cta-pie {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin-top: 0.15rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
 .acciones-form {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  align-items: end;
-  padding-bottom: 0.1rem;
+  align-items: center;
+}
+
+.acciones-form > button {
+  min-height: 2.5rem;
+}
+
+/* --- Tarjetas registradas --- */
+.vacio {
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 0.75rem;
 }
 
 .cta-lista {
@@ -35,52 +110,134 @@
   gap: 0.75rem;
 }
 
-.cta-lista > li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 0.75rem;
-  background: var(--surface, #fff);
-
-  &.inactiva {
-    opacity: 0.55;
-  }
-}
-
-.cta-main {
+.cta-card {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-  flex: 1 1 12rem;
+  gap: 0.45rem;
+  padding: 0.95rem 1.05rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, #fff);
+  border-left: 0.3rem solid var(--accent);
+  border-radius: 0.85rem;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(16, 48, 72, 0.05);
 
-  strong {
-    font-size: 1.02rem;
+  &.inactiva {
+    opacity: 0.6;
+    border-left-color: var(--line);
   }
 }
 
-.cta-meta,
-.cta-titular,
-.mini {
-  font-size: 0.85rem;
+.cta-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+.cta-alias {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+}
+
+.cta-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tag {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tag-banco {
+  background: color-mix(in srgb, var(--lime-soft) 55%, #fff);
+  color: #43690d;
+}
+
+.tag-off {
+  background: color-mix(in srgb, var(--line) 35%, #fff);
   color: var(--muted);
 }
 
-.cta-num {
-  font-variant-numeric: tabular-nums;
+.cta-numero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+}
+
+.cta-numero > span {
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  margin-top: 0.15rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cta-numero > strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 4.5vw, 1.45rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+}
+
+.cta-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.5rem;
+  margin: 0;
+}
+
+.cta-datos > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.cta-datos dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cta-datos dd {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text);
 }
 
 .cta-acciones {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
   align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.cta-acciones > button {
+  min-height: 2.45rem;
+}
+
+.cta-espacio {
+  flex: 1 1 0.5rem;
 }
 
 .btn-whatsapp {
@@ -94,12 +251,62 @@
   }
 }
 
+.cta-acciones .btn-ghost {
+  border-color: transparent;
+}
+
+/* --- Tablet / móvil --- */
+@media (max-width: 899px) {
+  .cta-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cta-form .span2 {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 767px) {
-  .cta-acciones {
+  .cta-form {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .cta-form .check-activo {
+    padding-bottom: 0;
+  }
+
+  .cta-pie {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .acciones-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     width: 100%;
   }
 
+  .acciones-form > button {
+    width: 100%;
+    min-height: 2.65rem;
+  }
+
+  .cta-card {
+    padding: 0.85rem 0.85rem 0.75rem;
+  }
+
+  .cta-acciones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cta-espacio {
+    display: none;
+  }
+
   .cta-acciones > button {
-    flex: 1 1 auto;
+    width: 100%;
+    min-height: 2.6rem;
   }
 }

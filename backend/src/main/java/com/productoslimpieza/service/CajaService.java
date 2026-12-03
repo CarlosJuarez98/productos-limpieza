@@ -345,6 +345,13 @@ public class CajaService {
   @Transactional
   public CajaConfig actualizarConfig(CajaConfigRequest req) {
     CajaConfig cfg = getOrCreateConfig();
+    LocalDate hoy = LocalDate.now(ZONA);
+    if (req.fechaInicio() != null && req.fechaInicio().isAfter(hoy)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de inicio no puede ser posterior a hoy");
+    }
+    if (req.fechaFin() != null && req.fechaFin().isAfter(hoy)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha fin no puede ser posterior a hoy");
+    }
     if (req.fechaInicio() != null) cfg.setFechaInicio(req.fechaInicio());
     if (req.fechaFin() != null) {
       LocalDate inicio = cfg.getFechaInicio();
@@ -352,7 +359,6 @@ public class CajaService {
         throw new ResponseStatusException(
             HttpStatus.BAD_REQUEST, "La fecha fin no puede ser anterior al inicio del periodo");
       }
-      // Se puede planear el fin (p. ej. domingo) aunque hoy sea viernes.
       cfg.setFechaFin(req.fechaFin());
     }
     if (req.fondoInicial() != null) cfg.setFondoInicial(req.fondoInicial());

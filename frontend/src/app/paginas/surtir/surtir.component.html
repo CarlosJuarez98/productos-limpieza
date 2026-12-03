@@ -1,7 +1,14 @@
 <h2 class="page-title">Surtir / Levantar pedido</h2>
+<app-page-alerts [(ok)]="ok" [(error)]="error" />
 
-<section class="panel panel-anim tips-surtir" aria-label="Cuándo surtir">
-  <h3 class="bloque-titulo">¿Qué surtir? (por stock)</h3>
+<div class="surtir-flow">
+<section class="panel panel-anim tips-surtir surtir-seccion" aria-label="Cuándo surtir">
+  <div class="seccion-head">
+    <div class="seccion-head-text">
+      <span class="seccion-paso">Guía</span>
+      <h3 class="bloque-titulo">¿Qué surtir?</h3>
+    </div>
+  </div>
   <div class="tips-grid">
     @for (t of tipsSurtir; track t.depto) {
       <article class="tip-card" [attr.data-estado]="t.estado">
@@ -10,19 +17,29 @@
           <span class="tip-badge">{{ etiquetaEstadoTip(t.estado) }}</span>
         </header>
         <p class="tip-ultimo">{{ t.ultimoTexto }}</p>
+        <p class="tip-reco"><span class="tip-reco-label">Recomendación</span>{{ t.recomendadoTexto }}</p>
+        @if (t.detalle) {
+          <p class="tip-detalle muted">{{ t.detalle }}</p>
+        }
       </article>
     }
   </div>
 </section>
 
-<section class="panel panel-anim panel-calcular">
-  <div class="paso-toolbar">
-    <h3 class="bloque-titulo">1. Calcular pedido</h3>
+<section class="panel panel-anim panel-calcular surtir-seccion">
+  <div class="seccion-head seccion-head-accion">
+    <div class="seccion-head-text">
+      <span class="seccion-paso">Paso 1</span>
+      <h3 class="bloque-titulo">Calcular pedido</h3>
+    </div>
     <div class="acciones-pedido surtir-cta">
       <button type="button" class="btn-levantar" (click)="calcular()" [disabled]="cargando">
         {{ cargando ? 'Calculando…' : 'Levantar pedido' }}
       </button>
     </div>
+  </div>
+  <div class="chips-bloque">
+    <span class="grupo-etiq">Colchón</span>
     <div class="filtro-chips colchon-chips seg-control" role="group" aria-label="Colchón del pedido">
       <button type="button" class="modo-chip seg-btn" [class.activo]="esColchon(0)" (click)="setColchon(0)">
         Sin
@@ -44,18 +61,24 @@
       </button>
     </div>
   </div>
-<app-page-alerts [(ok)]="ok" [(error)]="error" />
 </section>
 
-<div class="surtir-paso2">
-  <div class="resultados-sticky-shell">
-    <div class="paso-toolbar resultados-toolbar">
-      <h3 class="bloque-titulo">2. Revisar y registrar</h3>
+@if (ultimo || lineas.length) {
+<div class="surtir-paso2 surtir-seccion">
+  <div class="resultados-sticky-shell" [class.es-vacio]="totalLineas === 0">
+    <div class="seccion-head seccion-head-accion">
+      <div class="seccion-head-text">
+        <span class="seccion-paso">Paso 2</span>
+        <h3 class="bloque-titulo">Revisar y registrar</h3>
+      </div>
       <div class="acciones-pedido surtir-cta">
         <button type="button" (click)="registrarPedido()" [disabled]="totalLineas === 0 || registrando">
           {{ etiquetaRegistrar }}
         </button>
       </div>
+    </div>
+    <div class="chips-bloque">
+      <span class="grupo-etiq">Ver</span>
       <div class="filtro-chips seg-control" role="group" aria-label="Qué surtir">
         <button type="button" class="modo-chip seg-btn" [class.activo]="filtroDepto === 'todo'" (click)="setFiltroDepto('todo')">
           Todo
@@ -94,7 +117,7 @@
             class="llego-mercancia-card"
             (click)="irALlegoMercancia()"
           >
-            <span class="aprox-proveedor-etiq">1. ¿Llegó la mercancía?</span>
+            <span class="aprox-proveedor-etiq">¿Llegó la mercancía?</span>
             <strong class="llego-mercancia-valor">
               @if (pedidosAbiertos.length > 0) {
                 {{ pedidosAbiertos.length }} pedido{{ pedidosAbiertos.length === 1 ? '' : 's' }} por surtir
@@ -126,6 +149,7 @@
       <details class="alta-manual-details" #altaManualDet (toggle)="onAltaManualToggle($event)">
         <summary>
           <span class="alta-manual-tit">Agregar producto a mano</span>
+          <span class="hint-inline muted">Lo que no salió en el cálculo.</span>
         </summary>
         @if (!altaNuevoProducto) {
           <div class="alta-manual-fila">
@@ -230,7 +254,7 @@
     [attr.aria-expanded]="limpiaAbierta"
   >
     <span class="grupo-toggle-tit">Limpieza</span>
-    <span class="muted">{{ totalLitros }} productos</span>
+    <span class="grupo-count">{{ totalLitros }} producto{{ totalLitros === 1 ? '' : 's' }}</span>
     <span class="chev" aria-hidden="true">{{ limpiaAbierta ? '▾' : '▸' }}</span>
   </button>
 
@@ -387,7 +411,7 @@
     [attr.aria-expanded]="jarceriaAbierta"
   >
     <span class="grupo-toggle-tit">Jarcería</span>
-    <span class="muted">{{ totalPiezas }} productos</span>
+    <span class="grupo-count">{{ totalPiezas }} producto{{ totalPiezas === 1 ? '' : 's' }}</span>
     <span class="chev" aria-hidden="true">{{ jarceriaAbierta ? '▾' : '▸' }}</span>
   </button>
 
@@ -535,9 +559,19 @@
 </section>
 }
 </div>
+}
 
-<section class="panel lista-grupo" id="surtir-pedidos-registrados">
-  <h3 class="panel-titulo">Pedidos registrados</h3>
+<section class="panel lista-grupo surtir-seccion surtir-pedidos-seccion" id="surtir-pedidos-registrados">
+  <div class="seccion-head seccion-head-accion">
+    <div class="seccion-head-text">
+      <span class="seccion-paso">Paso 3</span>
+      <h3 class="panel-titulo">Pedidos registrados</h3>
+    </div>
+    @if (pedidosAbiertos.length > 0) {
+      <span class="deuda-tag deuda-tag-head">{{ pedidosAbiertos.length }} abierto{{ pedidosAbiertos.length === 1 ? '' : 's' }}</span>
+    }
+  </div>
+  <p class="seccion-hint muted">Abre un pedido para capturar lo recibido y el pago.</p>
 
   @if (deudaTotal > 0.009) {
     <p class="deuda-banner" role="status">
@@ -614,32 +648,33 @@
     @for (p of pedidosAbiertos; track p.id) {
       <li class="pedido-card" [class.parcial]="p.estado === 'PARCIAL'">
         <button type="button" class="pedido-cab" (click)="togglePedido(p.id)">
-          <span>
-            #{{ numPedido(p) }} · {{ p.fecha | fechaDmY }}
+          <span class="pedido-cab-izq">
+            <strong>#{{ numPedido(p) }}</strong>
+            <span class="pedido-fecha">{{ p.fecha | fechaDmY }}</span>
             <span class="item-tag">{{ etiquetaEstado(p.estado) }}</span>
           </span>
           <span class="muted cab-estado">
-            <span [class.warn-txt]="p.itemsConFalta > 0">
+            <span class="cab-llegada" [class.warn-txt]="p.itemsConFalta > 0">
               @if (p.itemsConFalta > 0) {
                 {{ p.itemsConFalta }} por llegar
               } @else {
                 Llegó todo
               }
             </span>
-            <span> · </span>
+            <span class="cab-sep">·</span>
             @if (saldoDe(p) > 0.009) {
               <span class="deuda-tag">debe ${{ saldoDe(p) | number: '1.2-2' }}</span>
               @if (p.fechaLimitePago) {
-                <span [class.warn-txt]="creditoVencido(p)"> · hasta {{ p.fechaLimitePago | fechaDmY }}</span>
+                <span class="cab-limite" [class.warn-txt]="creditoVencido(p)">hasta {{ p.fechaLimitePago | fechaDmY }}</span>
               }
             } @else if (num(p.totalProveedor) > 0.009) {
-              <span>pagado</span>
+              <span class="cab-pagado">pagado</span>
             } @else if (tieneEntradas(p)) {
               <span>sin importe</span>
             } @else {
               <span>sin surtir</span>
             }
-            {{ pedidoExpandidoId === p.id ? ' ▾' : ' ▸' }}
+            <span class="chev" aria-hidden="true">{{ pedidoExpandidoId === p.id ? '▾' : '▸' }}</span>
           </span>
         </button>
         @if (pedidoExpandidoId === p.id) {
@@ -756,7 +791,10 @@
             }
 
             <div class="paso-bloque">
-              <p class="alta-manual-tit">1. ¿Llegó la mercancía?</p>
+              <div class="paso-bloque-head">
+                <span class="seccion-paso">A</span>
+                <p class="alta-manual-tit">Recepción: ¿qué llegó?</p>
+              </div>
               <div class="surtir-resumen-cards surtir-resumen-cards-recepcion">
                 <div class="aprox-proveedor" role="status">
                   <div class="aprox-proveedor-main">
@@ -1224,7 +1262,10 @@
 
             @if (mostrarPago(p)) {
             <div class="paso-bloque pago-proveedor abonos-box">
-              <p class="alta-manual-tit">2. ¿Ya le pagaste al proveedor?</p>
+              <div class="paso-bloque-head">
+                <span class="seccion-paso">B</span>
+                <p class="alta-manual-tit">Pago al proveedor</p>
+              </div>
               <p class="muted hint-inline">
                 @if (saldoDe(p) > 0.009) {
                   Todavía debe al proveedor <strong>${{ saldoDe(p) | number: '1.2-2' }}</strong>
@@ -1579,3 +1620,4 @@
     </details>
   }
 </section>
+</div>

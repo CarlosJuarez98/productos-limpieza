@@ -346,6 +346,12 @@ public class ApiController {
     return cajaService.crearMovimiento(req);
   }
 
+  @PutMapping("/caja/movimientos/{id}")
+  public MovimientoCajaDto actualizarMovimiento(
+      @PathVariable Long id, @Valid @RequestBody MovimientoCajaRequest req) {
+    return cajaService.actualizarMovimiento(id, req);
+  }
+
   @DeleteMapping("/caja/movimientos/{id}")
   public void eliminarMovimiento(@PathVariable Long id) {
     cajaService.eliminarMovimiento(id);
