@@ -519,11 +519,6 @@ td.sobrante {
   margin: 0;
 }
 
-.hint-tope {
-  color: #9a3412;
-  font-weight: 600;
-}
-
 .corte-aviso {
   margin: 0 0 0.85rem;
   padding: 0.65rem 0.85rem;
@@ -624,10 +619,6 @@ td.sobrante {
   .totales-panel .hint {
     font-size: 0.78rem;
     margin: 0.25rem 0 0.55rem;
-  }
-
-  .totales-panel .hint-tope {
-    display: none; /* el rango ya dice el tope; ahorra una línea */
   }
 
   .order-corte {

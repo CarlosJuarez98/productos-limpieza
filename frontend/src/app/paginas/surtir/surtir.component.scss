@@ -5,6 +5,150 @@
   line-height: 1.4;
 }
 
+/* ===== Orden visual: flujo por pasos ===== */
+.surtir-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.surtir-seccion {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.seccion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.seccion-head-accion {
+  align-items: center;
+}
+
+.seccion-head-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  min-width: 0;
+}
+
+.seccion-paso {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.6rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.seccion-hint {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.chips-bloque {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin-top: 0.45rem;
+}
+
+.grupo-etiq {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.chips-bloque .filtro-chips {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.grupo-count {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.grupo-hint {
+  margin: 0 0 0.5rem;
+  font-size: 0.82rem;
+}
+
+.paso-bloque-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+  margin-bottom: 0.45rem;
+}
+
+.paso-bloque-head .alta-manual-tit {
+  margin: 0;
+}
+
+.pedido-cab-izq {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  min-width: 0;
+}
+
+.pedido-cab-izq strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--navy);
+}
+
+.pedido-fecha {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.cab-llegada,
+.cab-pagado {
+  font-weight: 650;
+}
+
+.cab-sep {
+  color: var(--line);
+  margin: 0 0.15rem;
+}
+
+.cab-limite {
+  font-size: 0.85rem;
+}
+
+.deuda-tag-head {
+  font-size: 0.85rem;
+}
+
 .tips-surtir {
   margin-bottom: 0.85rem;
 }
@@ -238,6 +382,12 @@
   border-radius: 1.05rem;
   box-shadow: 0 8px 22px rgba(22, 40, 33, 0.06);
   isolation: isolate;
+}
+
+/* Sin líneas activas el shell no debe pegarse: se queda en flujo. */
+.resultados-sticky-shell.es-vacio {
+  position: static;
+  top: auto;
 }
 
 .resultados-sticky-shell::before {
@@ -2016,5 +2166,67 @@ table tr.bajo > td {
   .grupo-toggle {
     padding: 0.55rem 0.25rem;
     min-height: 2.75rem;
+  }
+}
+
+/* ===== Pulido de tarjetas y grupos ===== */
+.tip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.tip-ultimo {
+  padding-bottom: 0.25rem;
+  border-bottom: 1px dashed color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.grupo-toggle {
+  margin: 0 0 0.35rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, #fff);
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--accent-soft) 45%, #fff);
+}
+
+.grupo-toggle:hover {
+  background: color-mix(in srgb, var(--accent-soft) 75%, #fff);
+}
+
+.lista-grupo {
+  padding-bottom: 0.85rem;
+}
+
+.pedido-cab .chev {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  text-align: center;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.surtir-pedidos-seccion .panel-titulo {
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .seccion-head-accion {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .seccion-head-accion .acciones-pedido {
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  .seccion-head-accion .surtir-cta > button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .chips-bloque {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

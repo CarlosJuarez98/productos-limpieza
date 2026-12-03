@@ -90,7 +90,7 @@
                       <td class="money col-monto">${{ m.monto | number: '1.2-2' }}</td>
                       <td class="actions">
                         @if (!detalleCorte) {
-                          <button type="button" class="danger" (click)="eliminar(m.id)" title="Eliminar">×</button>
+                          <button type="button" class="icon-btn" title="Editar" aria-label="Editar" (click)="editar(m)">✎</button> <button type="button" class="danger" (click)="eliminar(m.id)" title="Eliminar">×</button>
                         }
                       </td>
                     </tr>
@@ -114,6 +114,15 @@
                     <strong class="money">${{ m.monto | number: '1.2-2' }}</strong>
                     @if (!detalleCorte) {
                       <div class="acciones">
+                        <button
+                          type="button"
+                          class="icon-btn"
+                          title="Editar"
+                          aria-label="Editar"
+                          (click)="editar(m)"
+                        >
+                          ✎
+                        </button>
                         <button
                           type="button"
                           class="icono peligro"
@@ -167,7 +176,7 @@
                       <td class="money col-monto">${{ m.monto | number: '1.2-2' }}</td>
                       <td class="actions">
                         @if (!detalleCorte) {
-                          <button type="button" class="danger" (click)="eliminar(m.id)" title="Eliminar">×</button>
+                          <button type="button" class="icon-btn" title="Editar" aria-label="Editar" (click)="editar(m)">✎</button> <button type="button" class="danger" (click)="eliminar(m.id)" title="Eliminar">×</button>
                         }
                       </td>
                     </tr>
@@ -191,6 +200,15 @@
                     <strong class="money">${{ m.monto | number: '1.2-2' }}</strong>
                     @if (!detalleCorte) {
                       <div class="acciones">
+                        <button
+                          type="button"
+                          class="icon-btn"
+                          title="Editar"
+                          aria-label="Editar"
+                          (click)="editar(m)"
+                        >
+                          ✎
+                        </button>
                         <button
                           type="button"
                           class="icono peligro"
@@ -237,13 +255,6 @@
       @if (caja.fechaInicio && caja.fechaFin) {
         {{ caja.fechaInicio | fechaDmY }} → {{ caja.fechaFin | fechaDmY }}
         <span> · {{ textoDiasPeriodo(caja.fechaInicio, caja.fechaFin) }}</span>
-        @if (caja.fechaFin < hoyLocal()) {
-          <span class="hint-tope"> · productos solo de ese rango</span>
-        } @else if (caja.fechaFin > hoyLocal()) {
-          <span class="hint-tope"> · en curso; suma productos hasta hoy</span>
-        } @else {
-          <span class="hint-tope"> · suma productos de ese rango</span>
-        }
       }
     </p>
     <div class="stats">
@@ -299,8 +310,8 @@
   </section>
 }
 
-<section class="panel order-mov" style="margin-top: 1rem">
-  <h3>Nuevo movimiento</h3>
+<section class="panel order-mov" style="margin-top: 1rem" id="nuevo-mov">
+  <h3>{{ editandoMovId != null ? 'Editar movimiento' : 'Nuevo movimiento' }}</h3>
   <form class="form-grid" (ngSubmit)="guardarMovimiento()">
     <label>
       Fecha
@@ -341,7 +352,10 @@
       Motivo
       <input appClearable [(ngModel)]="mov.motivo" name="movMotivo" />
     </label>
-    <button type="submit">Agregar</button>
+    @if (editandoMovId != null) {
+      <button type="button" class="secondary" (click)="cancelarEditarMov()">Cancelar</button>
+    }
+    <button type="submit">{{ editandoMovId != null ? 'Guardar cambios' : 'Agregar' }}</button>
   </form>
 </section>
 
@@ -378,7 +392,7 @@
               <td class="col-motivo" [title]="m.motivo || ''">{{ m.motivo || '—' }}</td>
               <td class="actions">
                 @if (!detalleCorte) {
-                  <button type="button" class="danger" (click)="eliminar(m.id)" title="Eliminar">×</button>
+                  <button type="button" class="icon-btn" title="Editar" aria-label="Editar" (click)="editar(m)">✎</button> <button type="button" class="danger" (click)="eliminar(m.id)" title="Eliminar">×</button>
                 }
               </td>
             </tr>
@@ -403,6 +417,15 @@
             <strong class="money">${{ m.monto | number: '1.2-2' }}</strong>
             @if (!detalleCorte) {
               <div class="acciones">
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title="Editar"
+                  aria-label="Editar"
+                  (click)="editar(m)"
+                >
+                  ✎
+                </button>
                 <button
                   type="button"
                   class="icono peligro"

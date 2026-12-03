@@ -38,10 +38,21 @@
                 maxlength="80"
                 (keydown.enter)="guardarNombreRubro(r)"
               />
+              <label class="check-caja" title="Marcado = depende de caja; sin marcar = fuera de caja">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="editandoRubroLiquidaCaja"
+                  [name]="'editLiq' + r.id"
+                />
+                De caja
+              </label>
               <button type="button" class="btn-mini" (click)="guardarNombreRubro(r)">Guardar</button>
               <button type="button" class="btn-mini ghost" (click)="cancelarEditarRubro()">Cancelar</button>
             } @else {
               <span class="rubro-nombre">{{ r.nombre }}</span>
+              <em class="tag" [class.tag-off]="!r.liquidaCorte">
+                {{ r.liquidaCorte ? 'De caja' : 'Fuera de caja' }}
+              </em>
               <div class="rubro-acciones">
                 <button
                   type="button"
@@ -84,14 +95,22 @@
           type="text"
           [(ngModel)]="nuevoRubroNombre"
           name="nuevoRubro"
-          placeholder="Nuevo apartado"
+          placeholder="Nuevo apartado (ej. Luz)"
           maxlength="80"
           (keydown.enter)="crearRubro()"
         />
+        <label class="check-caja" title="Marcado = depende de caja; sin marcar = fuera de caja">
+          <input type="checkbox" [(ngModel)]="nuevoRubroLiquidaCaja" name="nuevoRubroLiq" />
+          De caja
+        </label>
         <button type="button" class="btn-mini" (click)="crearRubro()" [disabled]="!nuevoRubroNombre.trim()">
           Crear
         </button>
       </div>
+      <p class="hint-sm">
+        Sin «De caja» el apartado queda fuera de Caja: no consume disponible ni se resta al cortar
+        (ej. luz compartida que te pagan cada N días).
+      </p>
     </div>
   }
 </section>
@@ -272,6 +291,66 @@
     </div>
   </section>
 </div>
+
+<section class="panel panel-independiente" style="margin-top: 1rem">
+  <h3>Ingresos fuera de caja</h3>
+  <p class="muted hint">
+    Dinero que no viene de caja (ej. luz compartida que te pagan cada N días).
+    No consume disponible ni se resta en Caja.
+  </p>
+  @if (!rubrosIndependientes.length) {
+    <p class="muted">
+      Aún no hay apartados fuera de caja. Créalo en «Administrar apartados» y deja sin marcar «De caja».
+    </p>
+  } @else {
+    <div class="form-grid form-compact">
+      <label>
+        Fecha
+        <app-fecha-dia
+          [(ngModel)]="formInd.fecha"
+          name="fechaInd"
+          [max]="hoyLocal()"
+          ariaLabel="Fecha del ingreso"
+        />
+      </label>
+      <label>
+        Apartado
+        <select [(ngModel)]="formInd.categoria" name="catInd">
+          @for (r of rubrosIndependientes; track r.id) {
+            <option [value]="r.codigo">{{ r.nombre }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Monto
+        <div class="precio-input">
+          <span class="peso">$</span>
+          <input
+            type="text"
+            inputmode="decimal"
+            appSoloNumeros
+            appClearable
+            [(ngModel)]="formInd.monto"
+            name="montoInd"
+            placeholder="0"
+          />
+        </div>
+      </label>
+      <label>
+        Motivo (opcional)
+        <input
+          appClearable
+          [(ngModel)]="formInd.motivo"
+          name="motivoInd"
+          placeholder="Ej. Luz compartida"
+        />
+      </label>
+      <div class="reparto-actions">
+        <button type="button" (click)="guardarIngresoIndependiente()">Registrar</button>
+      </div>
+    </div>
+  }
+</section>
 
 <section class="panel registros-panel">
   <button

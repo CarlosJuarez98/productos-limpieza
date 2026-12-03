@@ -94,7 +94,8 @@ public class ApartadoRubroService {
     r.setCodigo(codigo);
     r.setNombre(nombre);
     r.setOrden(orden);
-    r.setLiquidaCorte(true);
+    // Sin definir, nace como de caja (comportamiento histórico). false = independiente.
+    r.setLiquidaCorte(req.liquidaCorte() != null ? req.liquidaCorte() : true);
     r.setActivo(true);
     return toDto(rubroRepo.save(r));
   }
@@ -114,6 +115,9 @@ public class ApartadoRubroService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nombre demasiado largo");
     }
     r.setNombre(nombre);
+    if (req.liquidaCorte() != null) {
+      r.setLiquidaCorte(req.liquidaCorte());
+    }
     return toDto(rubroRepo.save(r));
   }
 

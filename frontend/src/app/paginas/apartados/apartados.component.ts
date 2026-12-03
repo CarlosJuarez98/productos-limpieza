@@ -70,8 +70,11 @@ export class ApartadosComponent implements OnInit {
   montos: Record<string, number | null> = {};
 
   nuevoRubroNombre = '';
+  /** true = depende de caja; false = independiente (no consume disponible). */
+  nuevoRubroLiquidaCaja = true;
   editandoRubroId: number | null = null;
   editandoRubroNombre = '';
+  editandoRubroLiquidaCaja = true;
   adminRubrosAbierto = false;
   registrosAbierto = true;
   bloqueRegistrosAbierto: Record<string, boolean> = { INGRESO: false, GASTO: false };
@@ -110,6 +113,19 @@ export class ApartadosComponent implements OnInit {
     return this.rubros.filter((r) => r.liquidaCorte);
   }
 
+  /** Rubros fuera de caja: no consumen disponible ni se restan en Caja. */
+  get rubrosIndependientes(): ApartadoRubro[] {
+    return this.rubros.filter((r) => !r.liquidaCorte);
+  }
+
+  /** Ingreso fuera de caja (p. ej. luz compartida: llega cada N días). */
+  formInd = {
+    fecha: this.hoyLocal(),
+    categoria: '',
+    monto: null as number | null,
+    motivo: '',
+  };
+
   hoyLocal(): string {
     const d = new Date();
     const y = d.getFullYear();
@@ -127,6 +143,9 @@ export class ApartadosComponent implements OnInit {
         this.data = apartados;
         this.caja = caja;
         this.syncMontosKeys();
+        if (!this.rubrosIndependientes.some((r) => r.codigo === this.formInd.categoria)) {
+          this.formInd.categoria = this.rubrosIndependientes[0]?.codigo ?? '';
+        }
         if (!this.gastos.length) {
           this.gastos = [this.nuevaGasto()];
         } else {
@@ -472,6 +491,42 @@ export class ApartadosComponent implements OnInit {
     });
   }
 
+  guardarIngresoIndependiente(): void {
+    this.error = '';
+    this.ok = '';
+    if (!this.formInd.categoria) {
+      this.error = 'Elige el apartado independiente';
+      return;
+    }
+    const monto = Number(this.formInd.monto);
+    if (!Number.isFinite(monto) || monto <= 0) {
+      this.error = 'Indica el monto del ingreso';
+      return;
+    }
+    const fecha = this.formInd.fecha || this.hoyLocal();
+    if (fecha > this.hoyLocal()) {
+      this.error = 'La fecha no puede ser posterior a hoy';
+      this.formInd.fecha = this.hoyLocal();
+      return;
+    }
+    const motivo = this.formInd.motivo.trim() || null;
+    const nombre = this.rubrosIndependientes.find((r) => r.codigo === this.formInd.categoria)?.nombre;
+    this.api
+      .crearApartadosLote({
+        fecha,
+        lineas: [{ categoria: this.formInd.categoria, ingreso: monto, tipo: 'INGRESO', motivo }],
+      })
+      .subscribe({
+        next: () => {
+          this.ok = `Se registró $${monto.toFixed(2)} en ${nombre ?? 'el apartado'}`;
+          this.formInd.monto = null;
+          this.formInd.motivo = '';
+          this.cargar();
+        },
+        error: (e) => (this.error = e.error?.error || 'Error al registrar el ingreso'),
+      });
+  }
+
   crearRubro(): void {
     this.error = '';
     this.ok = '';
@@ -480,10 +535,14 @@ export class ApartadosComponent implements OnInit {
       this.error = 'Escribe el nombre del nuevo apartado';
       return;
     }
-    this.api.crearApartadoRubro(nombre).subscribe({
+    const liquida = this.nuevoRubroLiquidaCaja;
+    this.api.crearApartadoRubro(nombre, liquida).subscribe({
       next: () => {
-        this.ok = `Apartado «${nombre}» creado`;
+        this.ok = liquida
+          ? `Apartado «${nombre}» creado (de caja)`
+          : `Apartado «${nombre}» creado con ingresos fuera de caja`;
         this.nuevoRubroNombre = '';
+        this.nuevoRubroLiquidaCaja = true;
         this.cargar();
       },
       error: (e) => (this.error = e.error?.error || 'No se pudo crear el apartado'),
@@ -512,11 +571,13 @@ export class ApartadosComponent implements OnInit {
   empezarEditarRubro(r: ApartadoRubro): void {
     this.editandoRubroId = r.id;
     this.editandoRubroNombre = r.nombre;
+    this.editandoRubroLiquidaCaja = !!r.liquidaCorte;
   }
 
   cancelarEditarRubro(): void {
     this.editandoRubroId = null;
     this.editandoRubroNombre = '';
+    this.editandoRubroLiquidaCaja = true;
   }
 
   guardarNombreRubro(r: ApartadoRubro): void {
@@ -527,9 +588,10 @@ export class ApartadosComponent implements OnInit {
       this.error = 'El nombre no puede quedar vacío';
       return;
     }
-    this.api.renombrarApartadoRubro(r.id, nombre).subscribe({
+    this.api.renombrarApartadoRubro(r.id, nombre, this.editandoRubroLiquidaCaja).subscribe({
       next: () => {
-        this.ok = `Apartado renombrado a «${nombre}»`;
+        const modo = this.editandoRubroLiquidaCaja ? 'de caja' : 'fuera de caja';
+        this.ok = `Apartado renombrado a «${nombre}» (${modo})`;
         this.cancelarEditarRubro();
         this.cargar();
       },

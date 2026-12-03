@@ -80,6 +80,8 @@ export class CajaComponent implements OnInit, OnDestroy {
     monto: null as number | null,
     motivo: '',
   };
+  /** Movimiento cargado en el formulario para corregirlo (null = alta nueva). */
+  editandoMovId: number | null = null;
   private pullSub?: Subscription;
   private static readonly DRAFT_CALC = 'caja-calc';
   private calcDraftTimer: ReturnType<typeof setTimeout> | null = null;
@@ -146,9 +148,9 @@ export class CajaComponent implements OnInit, OnDestroy {
     return this.hoyLocal();
   }
 
-  /** Fin del periodo: se puede planear unos días adelante (p. ej. domingo). */
+  /** Caja: ninguna fecha puede ser posterior a hoy (periodo y movimientos). */
   get fechaMaxPlan(): string {
-    return this.sumarDias(this.hoyLocal(), 14);
+    return this.hoyLocal();
   }
 
   /** Cuántos días cubre el rango inicio→fin (inclusive). */
@@ -217,6 +219,10 @@ export class CajaComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    if (this.editandoMovId != null) {
+      this.cancelarEditarMov();
+      return;
+    }
     if (this.detalleCorte || this.corteSeleccionado) {
       this.corteSeleccionado = null;
       this.detalleCorte = null;
@@ -437,8 +443,11 @@ export class CajaComponent implements OnInit, OnDestroy {
         this.caja = c;
         this.ultimoCorte = c.fechaUltimoCorte || (c.fechaInicio ? this.sumarDias(c.fechaInicio, -1) : '');
         const hoy = this.hoyLocal();
-        // Conserva fin planeado (puede ser futuro). Si no hay, sugiere hoy.
-        const fechaFin = c.fechaFin || hoy;
+        // Ninguna fecha en caja puede ser futura: si el fin quedó planeado
+        // por encima de hoy, se muestra en hoy. Si el periodo aún no arranca
+        // (inicio mañana, recién cortado), se conserva su fin.
+        const inicioFuturo = !!c.fechaInicio && c.fechaInicio > hoy;
+        const fechaFin = c.fechaFin && c.fechaFin > hoy && !inicioFuturo ? hoy : c.fechaFin || hoy;
         this.config = {
           fechaInicio: c.fechaInicio ?? '',
           fechaFin,
@@ -467,10 +476,7 @@ export class CajaComponent implements OnInit, OnDestroy {
         next: () => {
           this.guardandoFechas = false;
           const dias = this.textoDiasPeriodo(this.config.fechaInicio, this.config.fechaFin);
-          this.ok =
-            this.config.fechaFin > this.hoyLocal()
-              ? `Periodo de ${dias} (${this.config.fechaInicio} → ${this.config.fechaFin}): productos suman hasta hoy; al cortar en el fin no entran días posteriores.`
-              : `Periodo de ${dias} (${this.config.fechaInicio} → ${this.config.fechaFin}): productos y totales solo de ese rango.`;
+          this.ok = `Periodo de ${dias} (${this.config.fechaInicio} → ${this.config.fechaFin}).`;
           this.cargar();
         },
         error: (e) => {
@@ -557,6 +563,30 @@ export class CajaComponent implements OnInit, OnDestroy {
       });
   }
 
+  editar(m: MovimientoCaja): void {
+    this.error = '';
+    this.ok = '';
+    this.editandoMovId = m.id;
+    this.mov = {
+      fecha: m.fecha,
+      tipo: m.tipo,
+      monto: Number(m.monto),
+      motivo: m.motivo || '',
+    };
+    document.getElementById('nuevo-mov')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  cancelarEditarMov(): void {
+    this.editandoMovId = null;
+    this.mov = {
+      fecha: this.hoyLocal(),
+      tipo: 'RETIRO',
+      monto: null,
+      motivo: '',
+    };
+    this.error = '';
+  }
+
   guardarMovimiento(): void {
     this.error = '';
     this.ok = '';
@@ -577,30 +607,35 @@ export class CajaComponent implements OnInit, OnDestroy {
       this.mov.fecha = min;
       return;
     }
-    this.api
-      .crearMovimientoCaja({
-        fecha: this.mov.fecha,
-        tipo: this.mov.tipo,
-        monto,
-        motivo: this.mov.motivo || null,
-      })
-      .subscribe({
-        next: () => {
-          const tipo = this.mov.tipo;
-          this.ok =
-            tipo === 'RETIRO_TRANSFERENCIA'
-              ? 'Retiro del banco guardado e ingresado en caja.'
-              : tipo === 'TRANSFERENCIA'
-                ? 'Movimiento guardado. Revisa la sección de banco / transferencias.'
-                : 'Movimiento guardado.';
-          this.mov.monto = null;
-          this.mov.motivo = '';
-          this.asegurarFechaMovValida();
-          this.limpiarCorteSeleccionado();
-          this.cargar();
-        },
-        error: (e) => (this.error = e.error?.error || 'Error al guardar movimiento'),
-      });
+    const body = {
+      fecha: this.mov.fecha,
+      tipo: this.mov.tipo,
+      monto,
+      motivo: this.mov.motivo || null,
+    };
+    const editando = this.editandoMovId != null;
+    const req = editando
+      ? this.api.actualizarMovimientoCaja(this.editandoMovId!, body)
+      : this.api.crearMovimientoCaja(body);
+    req.subscribe({
+      next: () => {
+        const tipo = this.mov.tipo;
+        this.ok = editando
+          ? 'Movimiento actualizado.'
+          : tipo === 'RETIRO_TRANSFERENCIA'
+            ? 'Retiro del banco guardado e ingresado en caja.'
+            : tipo === 'TRANSFERENCIA'
+              ? 'Movimiento guardado. Revisa la sección de banco / transferencias.'
+              : 'Movimiento guardado.';
+        this.editandoMovId = null;
+        this.mov.monto = null;
+        this.mov.motivo = '';
+        this.asegurarFechaMovValida();
+        this.limpiarCorteSeleccionado();
+        this.cargar();
+      },
+      error: (e) => (this.error = e.error?.error || 'Error al guardar movimiento'),
+    });
   }
 
   async eliminar(id: number): Promise<void> {

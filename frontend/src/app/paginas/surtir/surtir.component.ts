@@ -376,13 +376,6 @@ export class SurtirComponent implements OnInit, OnDestroy {
       recomendadoTexto = 'Carga inventario para ver la guía';
     }
 
-    const partesDetalle: string[] = [];
-    if (estado === 'urgente' || estado === 'pronto') {
-      partesDetalle.push('Levanta pedido: salen todos los ceros (quítalos con × si no aplican) y se mira ~6 meses de ventas.');
-    } else if (estado === 'ok') {
-      partesDetalle.push('Algunos productos salen lento: mira el stock, no el calendario.');
-    }
-
     return {
       depto,
       titulo,
@@ -393,7 +386,7 @@ export class SurtirComponent implements OnInit, OnDestroy {
       recomendadoIso,
       recomendadoTexto,
       estado,
-      detalle: partesDetalle.join(' ') || 'Revisa el stock al decidir el pedido.',
+      detalle: '',
     };
   }
 

@@ -1,11 +1,14 @@
 <h2 class="page-title">Cuentas para depositar</h2>
 <app-page-alerts [(ok)]="ok" [(error)]="error" />
 
-<section class="panel" id="cuenta-form">
-  <h3>{{ editandoId != null ? 'Editar cuenta' : 'Nueva cuenta' }}</h3>
-  <form class="form-grid" (ngSubmit)="guardar()">
-    <label>
-      Alias
+<section class="panel cta-panel" id="cuenta-form">
+  <div class="cta-cab">
+    <h3>{{ editandoId != null ? 'Editar cuenta' : 'Nueva cuenta' }}</h3>
+    <p class="hint">Alias y número son obligatorios. Lo demás es opcional.</p>
+  </div>
+  <form class="form-grid cta-form" (ngSubmit)="guardar()">
+    <label class="span2">
+      <span>Alias *</span>
       <input
         type="text"
         appClearable
@@ -17,7 +20,7 @@
       />
     </label>
     <label>
-      Banco
+      <span>Banco</span>
       <input
         type="text"
         appClearable
@@ -28,15 +31,15 @@
       />
     </label>
     <label>
-      Tipo
+      <span>Tipo</span>
       <select [(ngModel)]="form.tipo" name="tipoCta">
         @for (t of tipos; track t.value) {
           <option [value]="t.value">{{ t.label }}</option>
         }
       </select>
     </label>
-    <label>
-      Número
+    <label class="span2 campo-numero">
+      <span>Número *</span>
       <input
         type="text"
         inputmode="numeric"
@@ -48,8 +51,8 @@
         autocomplete="off"
       />
     </label>
-    <label>
-      Titular
+    <label class="span2">
+      <span>Titular</span>
       <input
         type="text"
         appClearable
@@ -60,7 +63,7 @@
       />
     </label>
     <label class="campo-ancho">
-      Nota
+      <span>Nota</span>
       <input
         type="text"
         appClearable
@@ -70,51 +73,72 @@
         autocomplete="off"
       />
     </label>
-    <label class="check-activo">
-      <input type="checkbox" [(ngModel)]="form.activo" name="activoCta" />
-      Activa
-    </label>
-    <div class="acciones-form">
-      @if (editandoId != null) {
-        <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
-      }
-      <button type="submit" [disabled]="guardando">
-        {{ guardando ? 'Guardando…' : editandoId != null ? 'Guardar cambios' : 'Agregar' }}
-      </button>
+    <div class="cta-pie">
+      <label class="check-activo">
+        <input type="checkbox" [(ngModel)]="form.activo" name="activoCta" />
+        Activa
+      </label>
+      <div class="acciones-form">
+        @if (editandoId != null) {
+          <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
+        }
+        <button type="submit" [disabled]="guardando">
+          {{ guardando ? 'Guardando…' : editandoId != null ? 'Guardar cambios' : 'Agregar' }}
+        </button>
+      </div>
     </div>
   </form>
 </section>
 
-<section class="panel" style="margin-top: 1rem">
-  <h3>Registradas</h3>
+<section class="panel cta-panel" style="margin-top: 1rem">
+  <div class="cta-cab">
+    <h3>Registradas</h3>
+    <p class="hint">
+      @if (cuentas.length) {
+        {{ cuentas.length }} cuenta{{ cuentas.length === 1 ? '' : 's' }} ·
+      }
+      Toca WhatsApp para enviar los datos del depósito.
+    </p>
+  </div>
   @if (cargando) {
     <p class="muted">Cargando…</p>
   } @else if (!cuentas.length) {
-    <p class="muted">Aún no hay cuentas. Agrega la primera arriba.</p>
+    <p class="vacio">Aún no hay cuentas. Agrega la primera arriba.</p>
   } @else {
     <ul class="cta-lista">
       @for (c of cuentas; track c.id) {
-        <li [class.inactiva]="!c.activo">
-          <div class="cta-main">
-            <strong>{{ c.alias }}</strong>
-            <span class="cta-meta">
-              {{ labelTipo(c.tipo) }}
+        <li class="cta-card" [class.inactiva]="!c.activo">
+          <div class="cta-head">
+            <span class="cta-alias">{{ c.alias }}</span>
+            <span class="cta-badges">
+              <em class="tag">{{ labelTipo(c.tipo) }}</em>
               @if (c.banco) {
-                · {{ c.banco }}
+                <em class="tag tag-banco">{{ c.banco }}</em>
               }
+              <em class="tag" [class.tag-off]="!c.activo">{{ c.activo ? 'Activa' : 'Inactiva' }}</em>
             </span>
-            <span class="cta-num">{{ numeroBonito(c.numero) }}</span>
-            @if (c.titular) {
-              <span class="cta-titular">{{ c.titular }}</span>
-            }
-            @if (c.nota) {
-              <span class="muted mini">{{ c.nota }}</span>
-            }
           </div>
+          <div class="cta-numero">
+            <span>Número</span>
+            <strong>{{ numeroBonito(c.numero) }}</strong>
+          </div>
+          @if (c.titular || c.nota) {
+            <dl class="cta-datos">
+              @if (c.titular) {
+                <div>
+                  <dt>Titular</dt>
+                  <dd>{{ c.titular }}</dd>
+                </div>
+              }
+              @if (c.nota) {
+                <div>
+                  <dt>Nota</dt>
+                  <dd>{{ c.nota }}</dd>
+                </div>
+              }
+            </dl>
+          }
           <div class="cta-acciones">
-            <button type="button" class="secondary" (click)="copiar(c)" [disabled]="enviando">
-              Copiar
-            </button>
             <button
               type="button"
               class="btn-whatsapp"
@@ -123,8 +147,12 @@
             >
               WhatsApp
             </button>
-            <button type="button" class="secondary" (click)="editar(c)">Editar</button>
-            <button type="button" class="danger" (click)="eliminar(c)">Eliminar</button>
+            <button type="button" class="secondary" (click)="copiar(c)" [disabled]="enviando">
+              Copiar
+            </button>
+            <span class="cta-espacio"></span>
+            <button type="button" class="secondary btn-ghost" (click)="editar(c)">Editar</button>
+            <button type="button" class="danger btn-ghost" (click)="eliminar(c)">Eliminar</button>
           </div>
         </li>
       }
