@@ -25,6 +25,7 @@ import {
   PedidoRegistrado,
   PedidoDomicilio,
   PrestamoAdminResumen,
+  AdelantoProveedorResumen,
   Traspaso,
   TraspasoAbono,
   TraspasosResumen,
@@ -424,6 +425,31 @@ export class ApiService {
 
   eliminarPrestamoAdmin(id: number): Observable<PrestamoAdminResumen> {
     return this.http.delete<PrestamoAdminResumen>(`${this.base}/prestamos-admin/${id}`);
+  }
+
+  adelantosProveedor(): Observable<AdelantoProveedorResumen> {
+    return this.http.get<AdelantoProveedorResumen>(`${this.base}/adelantos-proveedor`);
+  }
+
+  registrarAdelantoProveedor(body: {
+    fecha: string;
+    monto: number;
+    nota?: string | null;
+    conDineroPropio?: boolean;
+    categoria?: string | null;
+  }): Observable<AdelantoProveedorResumen> {
+    return this.http.post<AdelantoProveedorResumen>(`${this.base}/adelantos-proveedor`, body);
+  }
+
+  eliminarAdelantoProveedor(id: number): Observable<AdelantoProveedorResumen> {
+    return this.http.delete<AdelantoProveedorResumen>(`${this.base}/adelantos-proveedor/${id}`);
+  }
+
+  aplicarAdelantoPedido(
+    id: number,
+    body?: { fecha?: string | null; monto?: number | null }
+  ): Observable<PedidoRegistrado> {
+    return this.http.post<PedidoRegistrado>(`${this.base}/pedidos/${id}/aplicar-adelanto`, body || {});
   }
 
   eliminarAbonoPedido(abonoId: number): Observable<PedidoRegistrado> {

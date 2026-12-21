@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -38,7 +39,7 @@ const VOLUMENES_DESTACADOS = new Set([50, 250, 750, 1000]);
 @Component({
   selector: 'app-calcular-precios',
   standalone: true,
-  imports: [PageAlertsComponent, CommonModule, FormsModule, ClearableDirective],
+  imports: [PageAlertsComponent, CommonModule, FormsModule, ClearableDirective, DineroDirective],
   templateUrl: './calcular-precios.component.html',
   styleUrl: './calcular-precios.component.scss',
 })

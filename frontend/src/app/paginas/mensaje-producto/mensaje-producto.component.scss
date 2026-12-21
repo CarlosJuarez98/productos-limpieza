@@ -1,0 +1,252 @@
+:host {
+  display: block;
+}
+
+.intro {
+  margin: -0.35rem 0 0.85rem;
+  font-size: 0.95rem;
+}
+
+.bloque-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.mini {
+  font-size: 0.82rem;
+}
+
+.bloque-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.filtro {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+  max-width: 28rem;
+}
+
+.prod-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  max-height: min(52vh, 28rem);
+  overflow: auto;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 0.65rem;
+}
+
+.prod-lista > li {
+  min-width: 0;
+}
+
+.prod-lista > li.muted {
+  grid-column: 1 / -1;
+  padding: 0.65rem 0.75rem;
+}
+
+.prod-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.45rem 0.55rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  cursor: pointer;
+  margin: 0;
+  height: 100%;
+  border-radius: 0.45rem;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  box-shadow: none;
+  transform: none;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent, #1d6f42) 6%, transparent);
+    box-shadow: none;
+    transform: none;
+  }
+
+  &.sel {
+    background: color-mix(in srgb, var(--accent, #1d6f42) 10%, transparent);
+    border-color: color-mix(in srgb, var(--accent, #1d6f42) 28%, transparent);
+  }
+
+  input[type='checkbox'] {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--accent, #1d6f42);
+  }
+}
+
+.grupo-precio + .grupo-precio {
+  margin-top: 0.85rem;
+}
+
+.grupo-tit {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.grupo-noms {
+  margin: 0 0 0.45rem;
+}
+
+.prod-nom {
+  font-weight: 600;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.prod-precio {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.precios-vista {
+  list-style: none;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  max-width: 22rem;
+}
+
+.precios-vista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--accent, #1d6f42) 6%, #fff);
+}
+
+.campo-cant {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 22rem;
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.campo-cant .mini {
+  font-weight: 500;
+}
+
+.texto-wa {
+  width: 100%;
+  min-height: 14rem;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border, #e5e7eb);
+  box-sizing: border-box;
+}
+
+.btn-whatsapp {
+  background: #25d366;
+  border-color: #1ebe57;
+  color: #fff;
+  font-weight: 700;
+
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+.wa-label-short {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .bloque-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bloque-acciones {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .bloque-acciones > button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.45rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .bloque-acciones > .btn-whatsapp {
+    flex: 1.2 1 0;
+    font-size: 0.82rem;
+    padding-inline: 0.4rem;
+  }
+
+  .wa-label-full {
+    display: none;
+  }
+
+  .wa-label-short {
+    display: inline;
+  }
+
+  .prod-lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 40vh;
+    gap: 0.3rem;
+    padding: 0.3rem;
+  }
+
+  .prod-row {
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'check nom'
+      'check precio';
+    gap: 0.12rem 0.4rem;
+    align-items: start;
+    padding: 0.45rem 0.5rem;
+  }
+
+  .prod-row input[type='checkbox'] {
+    grid-area: check;
+    margin-top: 0.15rem;
+  }
+
+  .prod-nom {
+    grid-area: nom;
+    font-size: 0.9rem;
+  }
+
+  .prod-precio {
+    grid-area: precio;
+    font-size: 0.82rem;
+    white-space: normal;
+  }
+}

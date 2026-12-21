@@ -166,26 +166,43 @@
                 </span>
               }
             </div>
-            <input
-              type="text"
-              inputmode="decimal"
-              enterkeyhint="next"
-              appClearable
-              [(ngModel)]="l.cantidad"
-              [id]="'dom-cant-' + l.key"
-              [name]="'domCant' + l.key"
-              placeholder="0"
-              [class.input-warn]="excedeStock(l, i)"
-              (focus)="onCantidadFocus($event, i)"
-              (keydown.enter)="onCampoEnter($event, i, 'cantidad')"
-            />
+            @if (l.modo === 'PESOS') {
+              <input
+                appDinero
+                type="text"
+                inputmode="decimal"
+                enterkeyhint="next"
+                appClearable
+                [(ngModel)]="l.cantidad"
+                [id]="'dom-cant-' + l.key"
+                [name]="'domCant' + l.key"
+                placeholder="$0.00"
+                [class.input-warn]="excedeStock(l, i)"
+                (focus)="onCantidadFocus($event, i)"
+                (keydown.enter)="onCampoEnter($event, i, 'cantidad')"
+              />
+            } @else {
+              <input
+                type="text"
+                inputmode="decimal"
+                enterkeyhint="next"
+                appClearable
+                [(ngModel)]="l.cantidad"
+                [id]="'dom-cant-' + l.key"
+                [name]="'domCant' + l.key"
+                placeholder="0"
+                [class.input-warn]="excedeStock(l, i)"
+                (focus)="onCantidadFocus($event, i)"
+                (keydown.enter)="onCampoEnter($event, i, 'cantidad')"
+              />
+            }
           </label>
           @if (l.modo === 'MAYOREO') {
             <label class="campo">
               Precio c/u
               <div class="precio-input">
-                <span class="peso">$</span>
                 <input
+                  appDinero
                   type="text"
                   inputmode="decimal"
                   enterkeyhint="next"
@@ -202,8 +219,8 @@
             <label class="campo">
               Total
               <div class="precio-input">
-                <span class="peso">$</span>
                 <input
+                  appDinero
                   type="text"
                   inputmode="decimal"
                   enterkeyhint="done"
@@ -453,8 +470,8 @@
         <label class="campo-paga">
           Paga con
           <div class="precio-input">
-            <span class="peso">$</span>
             <input
+              appDinero
               type="text"
               inputmode="decimal"
               appClearable

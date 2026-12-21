@@ -1596,6 +1596,69 @@ tr.recibo-nuevo td.celda-producto .producto-nom {
   border-color: #8cb4d4;
 }
 
+.deuda-banner.deuda-favor {
+  background: #eef8f1;
+  border-color: #7fb892;
+}
+
+.cuenta-proveedor {
+  margin-bottom: 0.85rem;
+}
+
+.cuenta-proveedor-saldos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0.35rem 0 0.55rem;
+}
+
+.cuenta-proveedor-saldos > div {
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.4rem;
+  background: #f4f7f5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.cuenta-proveedor-saldos .saldo-negocio-debe {
+  background: #eef6fb;
+}
+
+.cuenta-proveedor-saldos strong {
+  font-size: 1.05rem;
+}
+
+.ok-num {
+  color: #1f6b3a;
+}
+
+.adelanto-hist-toggle {
+  margin-top: 0.55rem;
+  padding: 0.4rem 0.45rem;
+}
+
+.adelanto-hist-titulo {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.adelanto-lista {
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 900px) {
+  .cuenta-proveedor-saldos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .cuenta-proveedor-saldos {
+    grid-template-columns: 1fr;
+  }
+}
+
 .deuda-banner.deuda-admin > p {
   margin: 0 0 0.45rem;
 }
@@ -1638,6 +1701,11 @@ tr.recibo-nuevo td.celda-producto .producto-nom {
   border-color: #1e3a5f;
 }
 
+.chip-origen.activo:nth-child(4) {
+  background: #5a3d1e;
+  border-color: #5a3d1e;
+}
+
 .input-readonly {
   background: #f0f3f1 !important;
   color: #1f3d2a;
@@ -1670,6 +1738,11 @@ tr.recibo-nuevo td.celda-producto .producto-nom {
 .tag-apartado-pago {
   background: #e7f0ea;
   color: #1f3d2a;
+}
+
+.tag-adelanto {
+  background: #eef8f1;
+  color: #1f6b3a;
 }
 
 .deuda-tag {

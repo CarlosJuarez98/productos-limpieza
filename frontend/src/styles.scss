@@ -378,6 +378,11 @@ button.ac-clear:active:not(:disabled) {
   font-weight: 600;
 }
 
+input[appDinero],
+input[appdinero] {
+  font-variant-numeric: tabular-nums;
+}
+
 .precio-input > input,
 .precio-input > .clearable-wrap {
   flex: 1 1 auto;

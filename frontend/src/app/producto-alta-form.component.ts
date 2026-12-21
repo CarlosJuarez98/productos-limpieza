@@ -1,3 +1,4 @@
+import { DineroDirective } from './dinero.directive';
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -25,7 +26,7 @@ type TipoBaston = 'NA' | 'FALTA' | 'TRAE';
 @Component({
   selector: 'app-producto-alta-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, ClearableDirective, SoloNumerosDirective, PageAlertsComponent],
+  imports: [CommonModule, FormsModule, ClearableDirective, SoloNumerosDirective, DineroDirective, PageAlertsComponent],
   templateUrl: './producto-alta-form.component.html',
   styleUrl: './producto-alta-form.component.scss',
 })

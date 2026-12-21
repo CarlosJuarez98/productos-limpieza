@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -18,7 +19,7 @@ import { SoloNumerosDirective } from '../../solo-numeros.directive';
     FormsModule,
     PaginadorComponent,
     ClearableDirective,
-    SoloNumerosDirective, PageAlertsComponent,
+    SoloNumerosDirective, DineroDirective, PageAlertsComponent,
   ],
   templateUrl: './inversion.component.html',
   styleUrl: './inversion.component.scss',

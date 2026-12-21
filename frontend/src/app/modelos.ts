@@ -420,6 +420,8 @@ export interface InversionResumen {
   deudaPrestamosAdmin?: number;
   /** Saldo pendiente con proveedores. */
   deudaProveedores?: number;
+  /** Adelanto al proveedor aún no usado en pedidos. */
+  adelantoProveedor?: number;
   /** Estimado para traspasar el negocio. */
   valorNegocioTraspaso?: number;
   items: InversionItem[];
@@ -488,6 +490,24 @@ export interface PedidoAbono {
   conDineroPropio?: boolean;
   /** Apartado del que se descontó (PRODUCTOS, SALARIOS…); null si fue mi dinero. */
   categoriaApartado?: string | null;
+  /** Cubierto con adelanto al proveedor. */
+  desdeAdelanto?: boolean;
+}
+
+export interface AdelantoProveedor {
+  id: number;
+  fecha: string;
+  monto: number;
+  nota: string | null;
+  conDineroPropio?: boolean;
+  categoriaApartado?: string | null;
+}
+
+export interface AdelantoProveedorResumen {
+  saldoDisponible: number;
+  totalAdelantado: number;
+  totalAplicado: number;
+  movimientos: AdelantoProveedor[];
 }
 
 export interface PrestamoAdminMov {

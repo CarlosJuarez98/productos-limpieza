@@ -44,6 +44,8 @@ public record InversionResumenDto(
     BigDecimal deudaPrestamosAdmin,
     /** Saldo pendiente con proveedores (pedidos abiertos). */
     BigDecimal deudaProveedores,
+    /** Adelanto al proveedor aún no aplicado a pedidos (activo). */
+    BigDecimal adelantoProveedor,
     /**
      * Estimado para traspasar el negocio: inventario + dinero + infraestructura − deudas.
      */

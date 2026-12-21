@@ -35,6 +35,7 @@ public class ApiController {
   private final PublicidadMediaService publicidadMediaService;
   private final PublicidadCategoriaService publicidadCategoriaService;
   private final PrestamoAdminService prestamoAdminService;
+  private final AdelantoProveedorService adelantoProveedorService;
   private final CuentaDepositoService cuentaDepositoService;
 
   public ApiController(
@@ -59,6 +60,7 @@ public class ApiController {
       PublicidadMediaService publicidadMediaService,
       PublicidadCategoriaService publicidadCategoriaService,
       PrestamoAdminService prestamoAdminService,
+      AdelantoProveedorService adelantoProveedorService,
       CuentaDepositoService cuentaDepositoService) {
     this.ventaService = ventaService;
     this.entradaService = entradaService;
@@ -82,6 +84,7 @@ public class ApiController {
     this.publicidadCategoriaService = publicidadCategoriaService;
     this.cuentaDepositoService = cuentaDepositoService;
     this.prestamoAdminService = prestamoAdminService;
+    this.adelantoProveedorService = adelantoProveedorService;
   }
 
   @GetMapping("/ventas")
@@ -508,6 +511,29 @@ public class ApiController {
   @DeleteMapping("/prestamos-admin/{id}")
   public PrestamoAdminResumenDto eliminarPrestamoAdmin(@PathVariable Long id) {
     return prestamoAdminService.eliminar(id);
+  }
+
+  @GetMapping("/adelantos-proveedor")
+  public AdelantoProveedorResumenDto adelantosProveedor() {
+    return adelantoProveedorService.resumen();
+  }
+
+  @PostMapping("/adelantos-proveedor")
+  public AdelantoProveedorResumenDto registrarAdelantoProveedor(
+      @Valid @RequestBody AdelantoProveedorRequest req) {
+    return adelantoProveedorService.registrar(req);
+  }
+
+  @DeleteMapping("/adelantos-proveedor/{id}")
+  public AdelantoProveedorResumenDto eliminarAdelantoProveedor(@PathVariable Long id) {
+    return adelantoProveedorService.eliminar(id);
+  }
+
+  @PostMapping("/pedidos/{id}/aplicar-adelanto")
+  public PedidoDto aplicarAdelantoPedido(
+      @PathVariable Long id, @RequestBody(required = false) PedidoAplicarAdelantoRequest req) {
+    return pedidoRegistroService.aplicarAdelantoAlPedido(
+        id, req != null ? req.fecha() : null, req != null ? req.monto() : null);
   }
 
   @PostMapping("/pedidos/{id}/abonos")

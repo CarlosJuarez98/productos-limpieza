@@ -15,4 +15,7 @@ public interface PedidoAbonoRepository extends JpaRepository<PedidoAbono, Long> 
 
   @Query("select coalesce(sum(a.monto), 0) from PedidoAbono a where a.pedido.id = :pedidoId")
   BigDecimal sumMontoByPedidoId(@Param("pedidoId") Long pedidoId);
+
+  @Query("select coalesce(sum(a.monto), 0) from PedidoAbono a where a.desdeAdelanto = true")
+  BigDecimal sumMontoDesdeAdelanto();
 }

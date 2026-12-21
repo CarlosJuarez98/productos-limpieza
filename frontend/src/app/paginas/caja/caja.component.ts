@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -27,7 +28,7 @@ type DraftCalc = { v: 1; cantidades: (number | null)[] };
 @Component({
   selector: 'app-caja',
   standalone: true,
-  imports: [CommonModule, FormsModule, FechaDmYPipe, ClearableDirective, SoloNumerosDirective, PaginadorComponent, PageAlertsComponent, RangoFechasComponent, FechaDiaComponent],
+  imports: [CommonModule, FormsModule, FechaDmYPipe, ClearableDirective, SoloNumerosDirective, DineroDirective, PaginadorComponent, PageAlertsComponent, RangoFechasComponent, FechaDiaComponent],
   templateUrl: './caja.component.html',
   styleUrl: './caja.component.scss',
 })

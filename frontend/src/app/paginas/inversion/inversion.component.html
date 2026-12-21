@@ -65,7 +65,7 @@
     <h3 class="panel-titulo">Valor del negocio (para traspaso)</h3>
     <p class="muted valor-traspaso-intro">
       Estimado con lo que hay hoy: mercancía a costo, dinero en caja/banco e infraestructura,
-      menos deudas con proveedores y préstamos.
+      menos deudas con proveedores y préstamos. El adelanto al proveedor se muestra aparte.
     </p>
     <div class="stats stats-inversion stats-traspaso">
       <div class="stat">
@@ -86,7 +86,12 @@
       <div class="stat">
         <span>Deuda proveedores</span>
         <strong>${{ (data.deudaProveedores || 0) | number: '1.2-2' }}</strong>
-        <small class="muted foot">Pedidos abiertos por pagar</small>
+        <small class="muted foot">Pedidos por pagar</small>
+      </div>
+      <div class="stat">
+        <span>Adelanto al proveedor</span>
+        <strong>${{ (data.adelantoProveedor || 0) | number: '1.2-2' }}</strong>
+        <small class="muted foot">Lo que aún te debe en mercancía o dinero</small>
       </div>
       <div class="stat">
         <span>Deuda préstamos (admin)</span>
@@ -229,8 +234,8 @@
     <label>
       Monto
       <div class="precio-input">
-        <span class="peso">$</span>
         <input
+          appDinero
           type="text"
           inputmode="decimal"
           appSoloNumeros

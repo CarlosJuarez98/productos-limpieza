@@ -263,8 +263,8 @@
     <label>
       Monto
       <div class="precio-input">
-        <span class="peso">$</span>
         <input
+          appDinero
           type="text"
           inputmode="decimal"
           [(ngModel)]="abono.monto"
@@ -618,6 +618,7 @@
                   </td>
                   <td>
                     <input
+                      appDinero
                       type="text"
                       inputmode="decimal"
                       appClearable
@@ -709,6 +710,7 @@
                 <label>
                   Monto
                   <input
+                    appDinero
                     type="text"
                     inputmode="decimal"
                     appClearable

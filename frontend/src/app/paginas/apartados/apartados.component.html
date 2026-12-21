@@ -145,8 +145,8 @@
         <label>
           {{ r.nombre }}
           <div class="precio-input">
-            <span class="peso">$</span>
             <input
+              appDinero
               #montoApartar
               type="text"
               inputmode="decimal"
@@ -214,8 +214,8 @@
             <label class="gasto-campo-monto">
               Monto
               <div class="precio-input monto-con-suma">
-                <span class="peso">$</span>
                 <input
+                  appDinero
                   #gastoCampo
                   type="text"
                     inputmode="decimal"
@@ -324,8 +324,8 @@
       <label>
         Monto
         <div class="precio-input">
-          <span class="peso">$</span>
           <input
+            appDinero
             type="text"
             inputmode="decimal"
             appSoloNumeros
@@ -475,8 +475,8 @@
                                     <label>
                                       Monto
                                       <div class="precio-input">
-                                        <span class="peso">$</span>
                                         <input
+                                          appDinero
                                           type="text"
                                           inputmode="decimal"
                                           appSoloNumeros

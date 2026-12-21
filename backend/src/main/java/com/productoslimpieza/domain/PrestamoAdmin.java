@@ -34,6 +34,10 @@ public class PrestamoAdmin extends TenantEntity {
   @Column(name = "pedido_abono_id")
   private Long pedidoAbonoId;
 
+  /** Si nació de un adelanto al proveedor con dinero propio. */
+  @Column(name = "adelanto_proveedor_id")
+  private Long adelantoProveedorId;
+
   /** En DEVOLUCION: apartado de donde salió el dinero (PRODUCTOS, SALARIOS, …). */
   @Column(name = "categoria", length = 40)
   private String categoria;
@@ -56,6 +60,8 @@ public class PrestamoAdmin extends TenantEntity {
   public void setPedidoId(Long pedidoId) { this.pedidoId = pedidoId; }
   public Long getPedidoAbonoId() { return pedidoAbonoId; }
   public void setPedidoAbonoId(Long pedidoAbonoId) { this.pedidoAbonoId = pedidoAbonoId; }
+  public Long getAdelantoProveedorId() { return adelantoProveedorId; }
+  public void setAdelantoProveedorId(Long adelantoProveedorId) { this.adelantoProveedorId = adelantoProveedorId; }
   public String getCategoria() { return categoria; }
   public void setCategoria(String categoria) { this.categoria = categoria; }
   public Long getApartadoId() { return apartadoId; }

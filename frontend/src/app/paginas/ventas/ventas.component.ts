@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import {
   ChangeDetectorRef,
   Component,
@@ -89,7 +90,7 @@ type DraftVentas = {
     FechaDmYPipe,
     FechaDiaComponent, PageAlertsComponent,
     ClearableDirective,
-    SoloNumerosDirective,
+    SoloNumerosDirective, DineroDirective,
     PaginadorComponent,
   ],
   templateUrl: './ventas.component.html',

@@ -107,12 +107,9 @@ export class ClearableDirective implements OnDestroy {
 
   private teardown(): void {
     if (!this.wrap) return;
-    const input = this.el.nativeElement;
-    const parent = this.wrap.parentElement;
-    if (parent) {
-      parent.insertBefore(input, this.wrap);
-      parent.removeChild(this.wrap);
-    }
+    // Quitar el wrap completo. Si solo se reinserta el input, Angular no puede
+    // destruir vistas @if cuyo nodo raíz es el input (queda un campo huérfano).
+    this.wrap.remove();
     this.wrap = null;
     this.btn = null;
   }

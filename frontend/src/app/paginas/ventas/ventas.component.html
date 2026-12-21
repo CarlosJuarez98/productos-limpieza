@@ -163,21 +163,39 @@
               }
             </div>
             <div class="cant-wrap">
-              <input
-                [id]="'cant-' + l.key"
-                type="text"
-                inputmode="decimal"
-                enterkeyhint="next"
-                appClearable
-                [(ngModel)]="l.cantidad"
-                [name]="'cant' + l.key"
-                placeholder="0"
-                [class.input-warn]="excedeStock(l, i)"
-                (ngModelChange)="onLineaCambio(l)"
-                (focus)="onCampoFocus($event)"
-                (keydown.enter)="onCampoEnter($event, i, 'cantidad')"
-              />
-              <span class="unidad">{{ unidadDe(l) }}</span>
+              @if (l.modo === 'PESOS') {
+                <input
+                  appDinero
+                  [id]="'cant-' + l.key"
+                  type="text"
+                  inputmode="decimal"
+                  enterkeyhint="next"
+                  appClearable
+                  [(ngModel)]="l.cantidad"
+                  [name]="'cant' + l.key"
+                  placeholder="$0.00"
+                  [class.input-warn]="excedeStock(l, i)"
+                  (ngModelChange)="onLineaCambio(l)"
+                  (focus)="onCampoFocus($event)"
+                  (keydown.enter)="onCampoEnter($event, i, 'cantidad')"
+                />
+              } @else {
+                <input
+                  [id]="'cant-' + l.key"
+                  type="text"
+                  inputmode="decimal"
+                  enterkeyhint="next"
+                  appClearable
+                  [(ngModel)]="l.cantidad"
+                  [name]="'cant' + l.key"
+                  placeholder="0"
+                  [class.input-warn]="excedeStock(l, i)"
+                  (ngModelChange)="onLineaCambio(l)"
+                  (focus)="onCampoFocus($event)"
+                  (keydown.enter)="onCampoEnter($event, i, 'cantidad')"
+                />
+                <span class="unidad">{{ unidadDe(l) }}</span>
+              }
             </div>
           </label>
 
@@ -201,8 +219,8 @@
               }
             } @else if (permitePrecioManual(l)) {
               <div class="precio-input">
-                <span class="peso">$</span>
                 <input
+                  appDinero
                   [id]="'precio-' + l.key"
                   type="text"
                   inputmode="decimal"
@@ -248,8 +266,8 @@
               }
             } @else if (esMayoreo(l) && !tienePrecioManual(l)) {
               <div class="precio-input">
-                <span class="peso">$</span>
                 <input
+                  appDinero
                   [id]="'total-' + l.key"
                   type="text"
                   inputmode="decimal"
@@ -622,15 +640,28 @@
     }
     <label>
       {{ formEdit.modo === 'PESOS' ? 'Pesos' : 'Cantidad' }}
-      <input
-        type="text"
-        inputmode="decimal"
-        appClearable
-        [(ngModel)]="formEdit.cantidad"
-        [name]="'editCant' + sufijo"
-        placeholder="0"
-        required
-      />
+      @if (formEdit.modo === 'PESOS') {
+        <input
+          appDinero
+          type="text"
+          inputmode="decimal"
+          appClearable
+          [(ngModel)]="formEdit.cantidad"
+          [name]="'editCant' + sufijo"
+          placeholder="$0.00"
+          required
+        />
+      } @else {
+        <input
+          type="text"
+          inputmode="decimal"
+          appClearable
+          [(ngModel)]="formEdit.cantidad"
+          [name]="'editCant' + sufijo"
+          placeholder="0"
+          required
+        />
+      }
     </label>
     @if (formEdit.modo === 'PESOS' && cantidadADar(lineaEdit); as darEdit) {
       <p class="pista-pesos pista-pesos-edit">
@@ -643,8 +674,8 @@
       <label>
         Precio
         <div class="precio-input">
-          <span class="peso">$</span>
           <input
+            appDinero
             type="text"
             inputmode="decimal"
             appClearable

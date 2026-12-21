@@ -891,8 +891,9 @@ export type ResultadoSharePublicidad = {
   mensajeFile?: File;
 };
 
-const HORARIO_ATENCION = '9:00 am – 8:00 pm';
-const DIR_AMORCAS = 'Fracc. Los Álamos #121-C';
+export const HORARIO_ATENCION = 'lunes a domingo de 9 am a 8 pm';
+const HORARIO_TICKET = '9:00 am – 8:00 pm';
+export const DIR_AMORCAS = 'Fracc. Los Álamos #121-C';
 const TEL_AMORCAS = '247-120-6128';
 /** Fallback si un texto custom no menciona WhatsApp. */
 const LINEA_WHATSAPP =
@@ -1006,7 +1007,7 @@ function textoSharePublicidad(titulo: string, textoDespues?: string): string {
   const tieneServicio =
     /Ya estamos|¡Ya abrimos|En servicio|¡Negocio abierto|Atendiendo con gusto/i.test(custom);
   const tienePagos = /tarjeta|efectivo/i.test(custom);
-  const tieneHorario = /horario|9:00/i.test(custom);
+  const tieneHorario = /horario|9:00|9 am|lunes a domingo/i.test(custom);
 
   let out = custom;
   if (tieneSaludo && tieneServicio) {
@@ -1459,7 +1460,7 @@ function horaMexico(): number {
   }
 }
 
-function saludoPublicidad(): string {
+export function saludoPublicidad(): string {
   const h = horaMexico();
   if (h < 12) return 'Buenos días 🌻✨';
   if (h < 19) return 'Buenas tardes ☀️✨';
@@ -1620,7 +1621,7 @@ export async function generarTicketVentaTermico(datos: TicketVentaDatos): Promis
   ctx.font = '600 13px "Courier New", Courier, monospace';
   ctx.fillText(DIR_AMORCAS, cx, y);
   y += 18;
-  ctx.fillText(`Horario: ${HORARIO_ATENCION}`, cx, y);
+  ctx.fillText(`Horario: ${HORARIO_TICKET}`, cx, y);
   y += 22;
 
   dashLine(ctx, pad, y, W - pad * 2);
