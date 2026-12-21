@@ -17,6 +17,10 @@ public interface PrestamoAdminRepository extends JpaRepository<PrestamoAdmin, Lo
 
   void deleteByPedidoAbonoId(Long pedidoAbonoId);
 
+  Optional<PrestamoAdmin> findByAdelantoProveedorId(Long adelantoProveedorId);
+
+  void deleteByAdelantoProveedorId(Long adelantoProveedorId);
+
   @Query("select coalesce(sum(p.monto), 0) from PrestamoAdmin p where p.tipo = :tipo")
   BigDecimal sumByTipo(@Param("tipo") TipoPrestamoAdmin tipo);
 }

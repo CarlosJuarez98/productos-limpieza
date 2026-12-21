@@ -1,9 +1,11 @@
 package com.productoslimpieza.service;
 
+import com.productoslimpieza.domain.AdelantoProveedor;
 import com.productoslimpieza.domain.PedidoAbono;
 import com.productoslimpieza.domain.PrestamoAdmin;
 import com.productoslimpieza.domain.TipoMovimientoApartado;
 import com.productoslimpieza.domain.TipoPrestamoAdmin;
+import com.productoslimpieza.repo.AdelantoProveedorRepository;
 import com.productoslimpieza.repo.PedidoAbonoRepository;
 import com.productoslimpieza.repo.PrestamoAdminRepository;
 import com.productoslimpieza.web.dto.ApartadoDto;
@@ -25,20 +27,24 @@ public class PrestamoAdminService {
 
   private final PrestamoAdminRepository repo;
   private final PedidoAbonoRepository abonoRepo;
+  private final AdelantoProveedorRepository adelantoRepo;
   private final ApartadoService apartadoService;
 
   public PrestamoAdminService(
       PrestamoAdminRepository repo,
       PedidoAbonoRepository abonoRepo,
+      AdelantoProveedorRepository adelantoRepo,
       ApartadoService apartadoService) {
     this.repo = repo;
     this.abonoRepo = abonoRepo;
+    this.adelantoRepo = adelantoRepo;
     this.apartadoService = apartadoService;
   }
 
   @Transactional
   public PrestamoAdminResumenDto resumen() {
     sincronizarAbonosSinPrestamo();
+    sincronizarAdelantosSinPrestamo();
     BigDecimal prestamos = nz(repo.sumByTipo(TipoPrestamoAdmin.PRESTAMO)).setScale(2, RoundingMode.HALF_UP);
     BigDecimal devoluciones = nz(repo.sumByTipo(TipoPrestamoAdmin.DEVOLUCION)).setScale(2, RoundingMode.HALF_UP);
     BigDecimal saldo = prestamos.subtract(devoluciones).setScale(2, RoundingMode.HALF_UP);
@@ -63,6 +69,15 @@ public class PrestamoAdminService {
           a.getFecha(),
           nz(a.getMonto()),
           a.getNota());
+    }
+  }
+
+  /** Si un adelanto «con mi dinero» no quedó ligado al préstamo, lo recupera. */
+  private void sincronizarAdelantosSinPrestamo() {
+    for (AdelantoProveedor a : adelantoRepo.findByConDineroPropioTrue()) {
+      if (a.getId() == null) continue;
+      if (repo.findByAdelantoProveedorId(a.getId()).isPresent()) continue;
+      registrarPrestamoPorAdelanto(a.getId(), a.getFecha(), nz(a.getMonto()), a.getNota());
     }
   }
 
@@ -148,6 +163,11 @@ public class PrestamoAdminService {
           HttpStatus.BAD_REQUEST,
           "Este préstamo está ligado a un pago del pedido. Borra el pago en Surtir.");
     }
+    if (p.getAdelantoProveedorId() != null) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "Este préstamo está ligado a un adelanto al proveedor. Bórralo en Surtir.");
+    }
     if (p.getApartadoId() != null) {
       try {
         apartadoService.eliminar(p.getApartadoId());
@@ -191,6 +211,25 @@ public class PrestamoAdminService {
   public void borrarPorAbono(Long abonoId) {
     if (abonoId == null) return;
     repo.deleteByPedidoAbonoId(abonoId);
+  }
+
+  /** Al adelantar al proveedor con dinero propio. */
+  @Transactional
+  public void registrarPrestamoPorAdelanto(Long adelantoId, LocalDate fecha, BigDecimal monto, String nota) {
+    PrestamoAdmin p = new PrestamoAdmin();
+    p.setFecha(fecha);
+    p.setMonto(monto.setScale(2, RoundingMode.HALF_UP));
+    p.setTipo(TipoPrestamoAdmin.PRESTAMO);
+    p.setAdelantoProveedorId(adelantoId);
+    String n = nota != null && !nota.isBlank() ? nota.trim() : "Adelanto a proveedor con mi dinero";
+    p.setNota(n);
+    repo.save(p);
+  }
+
+  @Transactional
+  public void borrarPorAdelanto(Long adelantoId) {
+    if (adelantoId == null) return;
+    repo.deleteByAdelantoProveedorId(adelantoId);
   }
 
   private PrestamoAdminDto toDto(PrestamoAdmin p) {

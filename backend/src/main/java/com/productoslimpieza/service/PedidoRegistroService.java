@@ -10,6 +10,7 @@ import com.productoslimpieza.domain.PedidoItem;
 import com.productoslimpieza.domain.Producto;
 import com.productoslimpieza.domain.TipoMovimientoApartado;
 import com.productoslimpieza.domain.UnidadVenta;
+import com.productoslimpieza.repo.AdelantoProveedorRepository;
 import com.productoslimpieza.repo.EntradaRepository;
 import com.productoslimpieza.repo.PedidoAbonoRepository;
 import com.productoslimpieza.repo.PedidoRepository;
@@ -49,6 +50,7 @@ public class PedidoRegistroService {
   private final ProductoRepository productoRepo;
   private final EntradaRepository entradaRepo;
   private final PedidoAbonoRepository abonoRepo;
+  private final AdelantoProveedorRepository adelantoRepo;
   private final ApartadoService apartadoService;
   private final InventarioService inventarioService;
   private final PrestamoAdminService prestamoAdminService;
@@ -58,6 +60,7 @@ public class PedidoRegistroService {
       ProductoRepository productoRepo,
       EntradaRepository entradaRepo,
       PedidoAbonoRepository abonoRepo,
+      AdelantoProveedorRepository adelantoRepo,
       ApartadoService apartadoService,
       InventarioService inventarioService,
       PrestamoAdminService prestamoAdminService) {
@@ -65,6 +68,7 @@ public class PedidoRegistroService {
     this.productoRepo = productoRepo;
     this.entradaRepo = entradaRepo;
     this.abonoRepo = abonoRepo;
+    this.adelantoRepo = adelantoRepo;
     this.apartadoService = apartadoService;
     this.inventarioService = inventarioService;
     this.prestamoAdminService = prestamoAdminService;
@@ -262,6 +266,7 @@ public class PedidoRegistroService {
     } else {
       activarCreditoSiHayDeudaSinPagos(pedidoId);
     }
+    aplicarAdelantoAlPedidoInterno(pedidoId, hoy, null);
     return obtener(pedidoId);
   }
 
@@ -345,6 +350,7 @@ public class PedidoRegistroService {
     }
     pedidoRepo.save(p);
     aplicarEstadoSegunItems(p);
+    ajustarAdelantoSiExcede(pedidoId);
   }
 
   @Transactional
@@ -575,9 +581,30 @@ public class PedidoRegistroService {
           "El pago no puede ser mayor a lo que falta ($" + max.max(BigDecimal.ZERO).toPlainString() + ")");
     }
     BigDecimal nuevo = req.monto().setScale(2, RoundingMode.HALF_UP);
+    BigDecimal anterior = nz(a.getMonto()).setScale(2, RoundingMode.HALF_UP);
+    if (a.isDesdeAdelanto()) {
+      BigDecimal extra = nuevo.subtract(anterior);
+      if (extra.compareTo(new BigDecimal("0.009")) > 0) {
+        BigDecimal disponible = saldoAdelantoDisponible();
+        if (extra.compareTo(disponible.add(new BigDecimal("0.01"))) > 0) {
+          throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Solo quedan $" + disponible.max(BigDecimal.ZERO).toPlainString() + " de adelanto");
+        }
+      }
+    }
     a.setFecha(req.fecha());
     a.setMonto(nuevo);
     a.setNota(req.nota() != null && !req.nota().isBlank() ? req.nota().trim() : null);
+    if (a.isDesdeAdelanto()) {
+      abonoRepo.save(a);
+      if (req.fechaLimitePago() != null) {
+        Pedido p = a.getPedido();
+        p.setFechaLimitePago(req.fechaLimitePago());
+        pedidoRepo.save(p);
+      }
+      return obtener(pedidoId);
+    }
     if (a.isConDineroPropio()) {
       prestamoAdminService.actualizarPorAbono(a.getId(), req.fecha(), nuevo, a.getNota());
     } else {
@@ -643,6 +670,10 @@ public class PedidoRegistroService {
     PedidoAbono a = abonoRepo.findById(abonoId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pago no encontrado"));
     Long pedidoId = a.getPedido().getId();
+    if (a.isDesdeAdelanto()) {
+      abonoRepo.delete(a);
+      return obtener(pedidoId);
+    }
     if (a.isConDineroPropio()) {
       prestamoAdminService.borrarPorAbono(a.getId());
     } else {
@@ -650,6 +681,70 @@ public class PedidoRegistroService {
     }
     abonoRepo.delete(a);
     return obtener(pedidoId);
+  }
+
+  /** Cubre lo pendiente del pedido con el adelanto disponible (sin volver a sacar dinero). */
+  @Transactional
+  public PedidoDto aplicarAdelantoAlPedido(Long pedidoId, LocalDate fecha) {
+    return aplicarAdelantoAlPedido(pedidoId, fecha, null);
+  }
+
+  @Transactional
+  public PedidoDto aplicarAdelantoAlPedido(Long pedidoId, LocalDate fecha, BigDecimal montoPedido) {
+    BigDecimal disponible = saldoAdelantoDisponible();
+    if (disponible.compareTo(new BigDecimal("0.009")) <= 0) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No hay adelanto disponible con el proveedor");
+    }
+    if (montoPedido != null && montoPedido.compareTo(BigDecimal.ZERO) > 0) {
+      BigDecimal pedido = montoPedido.setScale(2, RoundingMode.HALF_UP);
+      if (pedido.compareTo(disponible.add(new BigDecimal("0.01"))) > 0) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Solo hay $" + disponible.toPlainString() + " de adelanto");
+      }
+    }
+    BigDecimal pagadoAntes = nz(abonoRepo.sumMontoByPedidoId(pedidoId)).setScale(2, RoundingMode.HALF_UP);
+    aplicarAdelantoAlPedidoInterno(pedidoId, fecha, montoPedido);
+    BigDecimal pagadoDespues = nz(abonoRepo.sumMontoByPedidoId(pedidoId)).setScale(2, RoundingMode.HALF_UP);
+    if (pagadoDespues.subtract(pagadoAntes).compareTo(new BigDecimal("0.009")) <= 0) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "No se pudo tomar el adelanto para este pedido");
+    }
+    return obtener(pedidoId);
+  }
+
+  /** Tras un adelanto nuevo: cubre pedidos con deuda, del más viejo al más reciente. */
+  @Transactional
+  public void aplicarAdelantosAPedidosPendientes(LocalDate fecha) {
+    List<Pedido> pedidos = pedidoRepo.findAllByOrderByFechaDescIdDesc();
+    pedidos = pedidos.stream()
+        .sorted((a, b) -> {
+          int c = a.getFecha().compareTo(b.getFecha());
+          if (c != 0) return c;
+          return Long.compare(a.getId(), b.getId());
+        })
+        .toList();
+    for (Pedido p : pedidos) {
+      if (saldoAdelantoDisponible().compareTo(new BigDecimal("0.009")) <= 0) {
+        break;
+      }
+      aplicarAdelantoAlPedidoInterno(p.getId(), fecha, null);
+    }
+  }
+
+  /** Cuando entra mercancía ligada a un pedido (p. ej. desde Entradas). */
+  @Transactional
+  public void sincronizarAdelantoPedido(Long pedidoId) {
+    if (pedidoId == null) return;
+    ajustarAdelantoSiExcede(pedidoId);
+    aplicarAdelantoAlPedidoInterno(pedidoId, LocalDate.now(ZONA), null);
+  }
+
+  public BigDecimal saldoAdelantoDisponible() {
+    BigDecimal adelantado = nz(adelantoRepo.sumMonto()).setScale(2, RoundingMode.HALF_UP);
+    BigDecimal aplicado = nz(abonoRepo.sumMontoDesdeAdelanto()).setScale(2, RoundingMode.HALF_UP);
+    BigDecimal saldo = adelantado.subtract(aplicado).setScale(2, RoundingMode.HALF_UP);
+    return saldo.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP) : saldo;
   }
 
   @Transactional
@@ -746,7 +841,8 @@ public class PedidoRegistroService {
             nz(a.getMonto()).setScale(2, RoundingMode.HALF_UP),
             a.getNota(),
             a.isConDineroPropio(),
-            categoriaDeAbono(a)))
+            categoriaDeAbono(a),
+            a.isDesdeAdelanto()))
         .toList();
     // Solo cuenta como pagado lo registrado en abonos. Mercancía sin pagos = deuda
     // (aunque aún no hayan puesto fecha de crédito).
@@ -866,7 +962,57 @@ public class PedidoRegistroService {
     a.setApartadoId(null);
   }
 
+  private void aplicarAdelantoAlPedidoInterno(Long pedidoId, LocalDate fecha, BigDecimal montoPedido) {
+    if (pedidoId == null) return;
+    BigDecimal disponible = saldoAdelantoDisponible();
+    if (disponible.compareTo(new BigDecimal("0.009")) <= 0) return;
+    BigDecimal total = nz(entradaRepo.sumTotalByPedidoId(pedidoId)).setScale(2, RoundingMode.HALF_UP);
+    if (total.compareTo(BigDecimal.ZERO) <= 0) return;
+    BigDecimal pagado = nz(abonoRepo.sumMontoByPedidoId(pedidoId)).setScale(2, RoundingMode.HALF_UP);
+    BigDecimal falta = total.subtract(pagado).setScale(2, RoundingMode.HALF_UP);
+    if (falta.compareTo(new BigDecimal("0.009")) <= 0) return;
+    BigDecimal aplicar = falta.min(disponible).setScale(2, RoundingMode.HALF_UP);
+    if (montoPedido != null && montoPedido.compareTo(BigDecimal.ZERO) > 0) {
+      aplicar = aplicar.min(montoPedido.setScale(2, RoundingMode.HALF_UP));
+    }
+    if (aplicar.compareTo(new BigDecimal("0.009")) <= 0) return;
+    Pedido p = pedidoRepo.findById(pedidoId).orElse(null);
+    if (p == null) return;
+    PedidoAbono a = new PedidoAbono();
+    a.setPedido(p);
+    a.setFecha(fecha != null ? fecha : LocalDate.now(ZONA));
+    a.setMonto(aplicar);
+    a.setDesdeAdelanto(true);
+    a.setConDineroPropio(false);
+    a.setNota("Tomado del adelanto al proveedor");
+    abonoRepo.save(a);
+  }
+
+  /** Si bajó la mercancía, regresa al adelanto lo que ya no cubre el pedido. */
+  private void ajustarAdelantoSiExcede(Long pedidoId) {
+    if (pedidoId == null) return;
+    BigDecimal total = nz(entradaRepo.sumTotalByPedidoId(pedidoId)).setScale(2, RoundingMode.HALF_UP);
+    BigDecimal pagado = nz(abonoRepo.sumMontoByPedidoId(pedidoId)).setScale(2, RoundingMode.HALF_UP);
+    BigDecimal exceso = pagado.subtract(total).setScale(2, RoundingMode.HALF_UP);
+    if (exceso.compareTo(new BigDecimal("0.009")) <= 0) return;
+    List<PedidoAbono> abonos = abonoRepo.findByPedidoIdOrderByFechaDescIdDesc(pedidoId);
+    for (PedidoAbono a : abonos) {
+      if (exceso.compareTo(new BigDecimal("0.009")) <= 0) break;
+      if (!a.isDesdeAdelanto()) continue;
+      BigDecimal monto = nz(a.getMonto()).setScale(2, RoundingMode.HALF_UP);
+      if (monto.compareTo(exceso) <= 0) {
+        exceso = exceso.subtract(monto);
+        abonoRepo.delete(a);
+      } else {
+        a.setMonto(monto.subtract(exceso).setScale(2, RoundingMode.HALF_UP));
+        abonoRepo.save(a);
+        exceso = BigDecimal.ZERO;
+      }
+    }
+  }
+
   private String categoriaDeAbono(PedidoAbono a) {
+    if (a.isDesdeAdelanto()) return "ADELANTO";
     if (a.isConDineroPropio()) return null;
     if (a.getApartadoId() == null) return CategoriaApartado.PRODUCTOS.name();
     try {

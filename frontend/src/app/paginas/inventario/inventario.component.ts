@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import {
   AfterViewInit,
   Component,
@@ -81,7 +82,7 @@ const COLS_STORAGE = 'pl.inventario.columnas.v3';
     CommonModule,
     FormsModule,
     ClearableDirective,
-    SoloNumerosDirective,
+    SoloNumerosDirective, DineroDirective,
     PaginadorComponent,
     FechaDmYPipe,
     FechaDiaComponent, PageAlertsComponent,

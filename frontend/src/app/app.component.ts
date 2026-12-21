@@ -24,6 +24,7 @@ type NavIcon =
   | 'ventas'
   | 'domicilio'
   | 'publicidad'
+  | 'mensaje'
   | 'inventario'
   | 'entradas'
   | 'surtir'
@@ -90,6 +91,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   /** Solo aparecen en Más (escritorio). */
   readonly moreOnlyLinks: NavLink[] = [
     { path: '/lista-precios', label: 'Lista precios', icon: 'lista' },
+    { path: '/mensaje-producto', label: 'Mensaje de producto', short: 'Mensaje', icon: 'mensaje' },
     { path: '/publicidad', label: 'Publicidad', icon: 'publicidad' },
   ];
 

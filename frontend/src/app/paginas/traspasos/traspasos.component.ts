@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -55,7 +56,7 @@ type DraftTraspasos = {
     FechaDmYPipe,
     FechaDiaComponent,
     ClearableDirective,
-    SoloNumerosDirective,
+    SoloNumerosDirective, DineroDirective,
     PaginadorComponent, PageAlertsComponent,
   ],
   templateUrl: './traspasos.component.html',

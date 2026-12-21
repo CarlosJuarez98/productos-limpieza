@@ -81,6 +81,7 @@ public class EntradaService {
         producto, req.cantidad(), req.traeBastonIncluido());
     if (saved.getPedido() != null) {
       pedidoRegistroService.recalcularRecibidoDesdeEntradas(saved.getPedido().getId());
+      pedidoRegistroService.sincronizarAdelantoPedido(saved.getPedido().getId());
     }
     return toDto(saved, anterior);
   }
@@ -146,6 +147,7 @@ public class EntradaService {
     }
     for (Long pid : pedidosTocados) {
       pedidoRegistroService.recalcularRecibidoDesdeEntradas(pid);
+      pedidoRegistroService.sincronizarAdelantoPedido(pid);
     }
     return out;
   }
@@ -166,9 +168,11 @@ public class EntradaService {
     Long pedidoDespues = saved.getPedido() != null ? saved.getPedido().getId() : null;
     if (pedidoAntes != null) {
       pedidoRegistroService.recalcularRecibidoDesdeEntradas(pedidoAntes);
+      pedidoRegistroService.sincronizarAdelantoPedido(pedidoAntes);
     }
     if (pedidoDespues != null && !pedidoDespues.equals(pedidoAntes)) {
       pedidoRegistroService.recalcularRecibidoDesdeEntradas(pedidoDespues);
+      pedidoRegistroService.sincronizarAdelantoPedido(pedidoDespues);
     }
     BigDecimal anterior = ultimaCompraAntesDe(saved);
     return toDto(saved, anterior);
@@ -182,6 +186,7 @@ public class EntradaService {
     entradaRepo.delete(e);
     if (pedidoId != null) {
       pedidoRegistroService.recalcularRecibidoDesdeEntradas(pedidoId);
+      pedidoRegistroService.sincronizarAdelantoPedido(pedidoId);
     }
   }
 

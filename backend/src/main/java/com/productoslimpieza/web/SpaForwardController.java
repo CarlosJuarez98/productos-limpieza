@@ -28,7 +28,8 @@ public class SpaForwardController {
       "/lista-precios",
       "/surtir",
       "/domicilio",
-      "/publicidad"
+      "/publicidad",
+      "/mensaje-producto"
   })
   public String forward() {
     return "forward:/index.html";

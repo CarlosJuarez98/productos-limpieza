@@ -53,6 +53,7 @@ public class InversionService {
   private final CajaService cajaService;
   private final PrestamoAdminService prestamoAdminService;
   private final PedidoRegistroService pedidoRegistroService;
+  private final AdelantoProveedorService adelantoProveedorService;
 
   public InversionService(
       InversionRepository inversionRepo,
@@ -63,7 +64,8 @@ public class InversionService {
       InventarioService inventarioService,
       CajaService cajaService,
       PrestamoAdminService prestamoAdminService,
-      PedidoRegistroService pedidoRegistroService) {
+      PedidoRegistroService pedidoRegistroService,
+      AdelantoProveedorService adelantoProveedorService) {
     this.inversionRepo = inversionRepo;
     this.entradaRepo = entradaRepo;
     this.productoRepo = productoRepo;
@@ -73,6 +75,7 @@ public class InversionService {
     this.cajaService = cajaService;
     this.prestamoAdminService = prestamoAdminService;
     this.pedidoRegistroService = pedidoRegistroService;
+    this.adelantoProveedorService = adelantoProveedorService;
   }
 
   @Transactional(readOnly = true)
@@ -136,6 +139,12 @@ public class InversionService {
       /* sin préstamos */
     }
     BigDecimal deudaProveedores = calcularDeudaProveedores();
+    BigDecimal adelantoProveedor = BigDecimal.ZERO;
+    try {
+      adelantoProveedor = nz(adelantoProveedorService.saldoDisponible());
+    } catch (Exception ignored) {
+      /* sin adelantos */
+    }
     BigDecimal valorTraspaso =
         inventarioCosto
             .add(dinero)
@@ -163,6 +172,7 @@ public class InversionService {
         scale(dinero),
         scale(deudaPrestamos),
         scale(deudaProveedores),
+        scale(adelantoProveedor),
         scale(valorTraspaso),
         items
     );
@@ -188,7 +198,7 @@ public class InversionService {
   private BigDecimal calcularDeudaProveedores() {
     BigDecimal total = BigDecimal.ZERO;
     try {
-      for (PedidoDto p : pedidoRegistroService.listarAbiertos()) {
+      for (PedidoDto p : pedidoRegistroService.listar()) {
         total = total.add(nz(p.saldoProveedor()));
       }
     } catch (Exception ignored) {

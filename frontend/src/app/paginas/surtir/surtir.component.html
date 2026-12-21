@@ -1,6 +1,156 @@
 <h2 class="page-title">Surtir / Levantar pedido</h2>
 <app-page-alerts [(ok)]="ok" [(error)]="error" />
 
+<section class="panel panel-anim cuenta-proveedor" aria-label="Cuenta con el proveedor">
+  <div class="seccion-head">
+    <div class="seccion-head-text">
+      <span class="seccion-paso">Cuenta</span>
+      <h3 class="bloque-titulo">Adelanto al proveedor</h3>
+    </div>
+  </div>
+  <p class="seccion-hint muted">
+    Si le das dinero por adelantado, al surtir el pedido se toma de ahí.
+    Si el pedido sale menor, el proveedor te sigue debiendo; si sale mayor, tú le debes la diferencia.
+  </p>
+  @if (errorAdelanto) {
+    <p class="warn-inline">{{ errorAdelanto }}</p>
+  } @else {
+    <div class="cuenta-proveedor-saldos">
+      <div>
+        <span class="muted">A favor (te debe)</span>
+        <strong [class.ok-num]="saldoAdelanto > 0.009">${{ saldoAdelanto | number: '1.2-2' }}</strong>
+      </div>
+      <div>
+        <span class="muted">Debes en pedidos</span>
+        <strong [class.deuda-num]="deudaTotal > 0.009">${{ deudaTotal | number: '1.2-2' }}</strong>
+      </div>
+      <div>
+        <span class="muted">Cómo queda</span>
+        @if (netoProveedor > 0.009) {
+          <strong class="deuda-num">Le debes ${{ netoProveedor | number: '1.2-2' }}</strong>
+        } @else if (netoProveedor < -0.009) {
+          <strong class="ok-num">Te debe ${{ teDebeProveedor | number: '1.2-2' }}</strong>
+        } @else {
+          <strong>Cuentas en ceros</strong>
+        }
+      </div>
+      <div class="saldo-negocio-debe">
+        <span class="muted">El negocio te debe</span>
+        <strong [class.ok-num]="saldoMeDebeNegocio > 0.009">${{ saldoMeDebeNegocio | number: '1.2-2' }}</strong>
+      </div>
+    </div>
+    @if (errorPrestamosAdmin) {
+      <p class="warn-inline">{{ errorPrestamosAdmin }}</p>
+    } @else if (saldoMeDebeNegocio > 0.009) {
+      <p class="deuda-banner deuda-admin" role="status">
+        <strong>El negocio te debe ${{ saldoMeDebeNegocio | number: '1.2-2' }}</strong>
+        <span class="muted"> · incluye lo que adelantaste de tu dinero</span>
+      </p>
+    }
+    <div class="origen-pago" role="group" aria-label="De dónde sale el adelanto">
+      <button
+        type="button"
+        class="chip-origen"
+        [class.activo]="adelantoOrigen === 'PRODUCTOS'"
+        (click)="adelantoOrigen = 'PRODUCTOS'"
+      >
+        De Productos
+      </button>
+      <button
+        type="button"
+        class="chip-origen"
+        [class.activo]="adelantoOrigen === 'MI_DINERO'"
+        (click)="adelantoOrigen = 'MI_DINERO'"
+      >
+        Con mi dinero
+      </button>
+    </div>
+    @if (adelantoOrigen === 'MI_DINERO') {
+      <p class="muted hint-inline">
+        No descuenta apartados. Se suma a <strong>El negocio te debe</strong>
+        @if (num(adelantoNuevo.monto) > 0) {
+          · quedaría en
+          <strong>${{ (saldoMeDebeNegocio + num(adelantoNuevo.monto)) | number: '1.2-2' }}</strong>
+        }
+        .
+      </p>
+    } @else {
+      <p class="muted hint-inline">
+        Sale de Productos. Disponible: <strong>${{ saldoProductos | number: '1.2-2' }}</strong>.
+      </p>
+    }
+    <div class="alta-manual-fila">
+      <label class="campo">
+        Fecha
+        <app-fecha-dia
+          [(ngModel)]="adelantoNuevo.fecha"
+          name="adelF"
+          ariaLabel="Fecha del adelanto al proveedor"
+        />
+      </label>
+      <label class="campo">
+        Le adelantas
+        <input
+          appDinero
+          type="text"
+          inputmode="decimal"
+          appSoloNumeros
+          appClearable
+          [(ngModel)]="adelantoNuevo.monto"
+          name="adelM"
+          placeholder="$0.00"
+          [class.input-warn]="!alcanzaAdelantoNuevo() && num(adelantoNuevo.monto) > 0"
+          (keydown.enter)="registrarAdelanto(); $event.preventDefault()"
+        />
+      </label>
+      <label class="campo">
+        Nota
+        <input type="text" [(ngModel)]="adelantoNuevo.nota" name="adelN" placeholder="opcional" />
+      </label>
+      <button type="button" (click)="registrarAdelanto()" [disabled]="guardandoAdelanto">
+        {{ guardandoAdelanto ? 'Guardando…' : 'Registrar adelanto' }}
+      </button>
+    </div>
+    @if ((adelantoResumen?.movimientos || []).length) {
+      <button
+        type="button"
+        class="panel-toggle adelanto-hist-toggle"
+        (click)="adelantoHistorialAbierto = !adelantoHistorialAbierto"
+        [attr.aria-expanded]="adelantoHistorialAbierto"
+        [attr.aria-label]="adelantoHistorialAbierto ? 'Ocultar historial de adelantos' : 'Ver historial de adelantos'"
+      >
+        <span class="adelanto-hist-titulo">
+          Historial de adelantos
+          <span class="muted">({{ (adelantoResumen?.movimientos || []).length }})</span>
+        </span>
+        <span class="chev" aria-hidden="true">{{ adelantoHistorialAbierto ? '▾' : '▸' }}</span>
+      </button>
+      @if (adelantoHistorialAbierto) {
+        <ul class="abonos-lista adelanto-lista">
+          @for (a of adelantoResumen?.movimientos || []; track a.id) {
+            <li>
+              <span>{{ a.fecha | fechaDmY }} · ${{ a.monto | number: '1.2-2' }}</span>
+              <span
+                class="item-tag"
+                [class.tag-mi-dinero]="a.conDineroPropio"
+                [class.tag-apartado-pago]="!a.conDineroPropio"
+              >
+                {{ a.conDineroPropio ? 'mi dinero' : 'Productos' }}
+              </span>
+              @if (a.nota) {
+                <span class="muted"> {{ a.nota }}</span>
+              }
+              <span class="abono-acc">
+                <button type="button" class="danger" title="Quitar adelanto" (click)="eliminarAdelanto(a)">×</button>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</section>
+
 <div class="surtir-flow">
 <section class="panel panel-anim tips-surtir surtir-seccion" aria-label="Cuándo surtir">
   <div class="seccion-head">
@@ -573,12 +723,20 @@
   </div>
   <p class="seccion-hint muted">Abre un pedido para capturar lo recibido y el pago.</p>
 
-  @if (deudaTotal > 0.009) {
+  @if (netoProveedor > 0.009) {
     <p class="deuda-banner" role="status">
-      <strong>Le debemos al proveedor ${{ deudaTotal | number: '1.2-2' }}</strong>
+      <strong>Le debemos al proveedor ${{ netoProveedor | number: '1.2-2' }}</strong>
+      @if (saldoAdelanto > 0.009) {
+        <span class="muted"> · ya se descontó el adelanto de ${{ saldoAdelanto | number: '1.2-2' }}</span>
+      }
       @if (proximoPago) {
         <span class="muted"> · puedes pagar hasta el {{ proximoPago | fechaDmY }}</span>
       }
+    </p>
+  } @else if (saldoAdelanto > 0.009) {
+    <p class="deuda-banner deuda-favor" role="status">
+      <strong>El proveedor te debe ${{ saldoAdelanto | number: '1.2-2' }}</strong>
+      <span class="muted"> · del adelanto que le diste</span>
     </p>
   }
 
@@ -612,13 +770,14 @@
           <label class="campo">
             Te pagan
             <input
+              appDinero
               type="text"
               inputmode="decimal"
               appSoloNumeros
               appClearable
               [(ngModel)]="devolucionAdmin.monto"
               name="devAdminM"
-              placeholder="$"
+              placeholder="$0.00"
               [class.input-warn]="!alcanzaDevolucionAdmin() && num(devolucionAdmin.monto) > 0"
             />
           </label>
@@ -883,6 +1042,7 @@
                           <label class="campo menudeo-en-fila">
                             Menudeo
                             <input
+                              appDinero
                               type="text"
                               class="recibo-num"
                               inputmode="decimal"
@@ -965,6 +1125,7 @@
                       <td class="money recibo-campo celda-unitario">
                         @if (p.estado !== 'CERRADO') {
                           <input
+                            appDinero
                             type="text"
                             class="recibo-num"
                             inputmode="decimal"
@@ -987,6 +1148,7 @@
                       <td class="money recibo-campo">
                         @if (p.estado !== 'CERRADO') {
                           <input
+                            appDinero
                             type="text"
                             class="recibo-num"
                             inputmode="decimal"
@@ -1134,6 +1296,7 @@
                       <dd class="muted">
                         @if (r.completarAlta && p.estado !== 'CERRADO') {
                           <input
+                            appDinero
                             type="text"
                             class="recibo-num"
                             inputmode="decimal"
@@ -1174,6 +1337,7 @@
                     <label>
                       {{ etiquetaPrecioRecibo(r) }}
                       <input
+                        appDinero
                         type="text"
                         class="recibo-num"
                         inputmode="decimal"
@@ -1187,6 +1351,7 @@
                     <label>
                       Total $
                       <input
+                        appDinero
                         type="text"
                         class="recibo-num"
                         inputmode="decimal"
@@ -1284,6 +1449,10 @@
                 }
                 Disponible en <strong>Productos</strong>:
                 ${{ saldoProductos | number: '1.2-2' }}.
+                @if (saldoAdelanto > 0.009) {
+                  Adelanto disponible:
+                  <strong>${{ saldoAdelanto | number: '1.2-2' }}</strong>.
+                }
                 @if (num(abonoNuevo.monto) > 0 && abonoOrigen === 'PRODUCTOS') {
                   @if (alcanzaAbonoNuevo()) {
                     <span class="ok-inline">Te alcanza.</span>
@@ -1346,6 +1515,7 @@
                         <label class="campo">
                           Monto
                           <input
+                            appDinero
                             type="text"
                             inputmode="decimal"
                             appSoloNumeros
@@ -1371,8 +1541,9 @@
                       <span>{{ a.fecha | fechaDmY }} · ${{ a.monto | number: '1.2-2' }}</span>
                       <span
                         class="item-tag"
-                        [class.tag-mi-dinero]="a.conDineroPropio"
-                        [class.tag-apartado-pago]="!a.conDineroPropio"
+                        [class.tag-mi-dinero]="a.conDineroPropio && !a.desdeAdelanto"
+                        [class.tag-adelanto]="a.desdeAdelanto"
+                        [class.tag-apartado-pago]="!a.conDineroPropio && !a.desdeAdelanto"
                       >
                         {{ etiquetaOrigenAbono(a) }}
                       </span>
@@ -1412,6 +1583,14 @@
                 >
                   Con mi dinero
                 </button>
+                <button
+                  type="button"
+                  class="chip-origen"
+                  [class.activo]="abonoOrigen === 'ADELANTO'"
+                  (click)="setAbonoOrigen('ADELANTO')"
+                >
+                  Del adelanto
+                </button>
               </div>
               @if (abonoOrigen === 'MI_DINERO') {
                 <p class="muted hint-inline">
@@ -1421,6 +1600,16 @@
               @if (abonoOrigen === 'MIXTO') {
                 <p class="muted hint-inline">
                   Tomas de uno o varios apartados; lo que falte lo prestas tú (el negocio te lo debe).
+                </p>
+              }
+              @if (abonoOrigen === 'ADELANTO') {
+                <p class="muted hint-inline">
+                  @if (saldoAdelanto > 0.009) {
+                    Se toma del adelanto que ya le diste al proveedor (quedan
+                    ${{ saldoAdelanto | number: '1.2-2' }}). No vuelve a salir de apartados.
+                  } @else {
+                    No hay adelanto disponible. Regístralo arriba en «Cuenta con el proveedor».
+                  }
                 </p>
               }
               <div class="alta-manual-fila">
@@ -1436,13 +1625,14 @@
                 <label class="campo">
                   Pagas
                   <input
+                    appDinero
                     type="text"
                     inputmode="decimal"
                     appSoloNumeros
                     appClearable
                     [(ngModel)]="abonoNuevo.monto"
                     [name]="'abonoM' + p.id"
-                    placeholder="$"
+                    placeholder="$0.00"
                     [class.input-warn]="!alcanzaAbonoNuevo() && num(abonoNuevo.monto) > 0"
                     (ngModelChange)="onAbonoMontoChange()"
                     (keydown.enter)="registrarAbono(); $event.preventDefault()"
@@ -1461,6 +1651,11 @@
                 <button type="button" (click)="registrarAbono()" [disabled]="guardandoAbono || saldoDe(p) <= 0.009">
                   Registrar pago
                 </button>
+                @if (saldoDe(p) > 0.009 && saldoAdelanto > 0.009) {
+                  <button type="button" class="secondary" (click)="tomarTodoDelAdelanto(p)" [disabled]="guardandoAbono">
+                    Tomar del adelanto
+                  </button>
+                }
                 @if (saldoDe(p) > 0.009) {
                   <button type="button" class="secondary" (click)="pagarTodoLoQueFalta(p)">Pagar todo</button>
                   <button type="button" class="secondary" (click)="pagarMixtoCompleto(p)">
@@ -1497,6 +1692,7 @@
                       <label class="campo">
                         Monto
                         <input
+                          appDinero
                           type="text"
                           inputmode="decimal"
                           appSoloNumeros
@@ -1524,6 +1720,7 @@
                     <label class="campo">
                       Mi dinero
                       <input
+                        appDinero
                         type="text"
                         class="input-readonly"
                         [ngModel]="parteAbonoMiDinero()"

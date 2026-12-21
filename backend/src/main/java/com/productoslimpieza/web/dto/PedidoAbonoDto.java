@@ -11,5 +11,7 @@ public record PedidoAbonoDto(
     String nota,
     boolean conDineroPropio,
     /** Código del apartado gastado (PRODUCTOS, SALARIOS…); null si fue mi dinero. */
-    String categoriaApartado
+    String categoriaApartado,
+    /** Cubierto con adelanto al proveedor. */
+    boolean desdeAdelanto
 ) {}

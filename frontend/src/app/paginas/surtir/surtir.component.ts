@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +15,8 @@ import {
   InventarioItem,
   MargenConfig,
   ApartadoRubro,
+  AdelantoProveedor,
+  AdelantoProveedorResumen,
   PedidoAbono,
   PedidoLinea,
   PedidoRegistrado,
@@ -137,7 +140,7 @@ type DraftSurtir = {
     CommonModule,
     FormsModule,
     ClearableDirective,
-    SoloNumerosDirective,
+    SoloNumerosDirective, DineroDirective,
     PaginadorComponent,
     FechaDmYPipe, PageAlertsComponent,
     ProductoAutocompleteComponent,
@@ -176,11 +179,22 @@ export class SurtirComponent implements OnInit, OnDestroy {
   prestamosResumen: PrestamoAdminResumen | null = null;
   /** Si falla /api/prestamos-admin (backend viejo o sin reiniciar). */
   errorPrestamosAdmin = '';
+  adelantoResumen: AdelantoProveedorResumen | null = null;
+  errorAdelanto = '';
+  adelantoNuevo = {
+    fecha: '',
+    monto: null as number | null,
+    nota: '',
+  };
+  adelantoOrigen: 'PRODUCTOS' | 'MI_DINERO' = 'PRODUCTOS';
+  guardandoAdelanto = false;
+  /** Historial de adelantos: oculto hasta que lo abras. */
+  adelantoHistorialAbierto = false;
   /** Rubros de apartados para elegir de dónde te pagan. */
   rubrosApartado: ApartadoRubro[] = [];
   saldosApartado: Record<string, number> = {};
-  /** PRODUCTOS | MI_DINERO | MIXTO (N apartados + préstamo). */
-  abonoOrigen: 'PRODUCTOS' | 'MI_DINERO' | 'MIXTO' = 'PRODUCTOS';
+  /** PRODUCTOS | MI_DINERO | MIXTO | ADELANTO (saldo a favor con el proveedor). */
+  abonoOrigen: 'PRODUCTOS' | 'MI_DINERO' | 'MIXTO' | 'ADELANTO' = 'PRODUCTOS';
   /** En MIXTO: líneas de apartados (el faltante del total = mi dinero). */
   abonoPartes: { categoria: string; monto: number | null }[] = [];
   devolucionAdmin = {
@@ -244,6 +258,7 @@ export class SurtirComponent implements OnInit, OnDestroy {
     this.cargarPedidos();
     this.cargarSaldoProductos();
     this.cargarPrestamosAdmin();
+    this.cargarAdelantosProveedor();
     this.cargarEntradas();
     this.cargarMargenes();
     this.api.inventario().subscribe({
@@ -257,6 +272,7 @@ export class SurtirComponent implements OnInit, OnDestroy {
       this.cargarPedidos();
       this.cargarSaldoProductos();
       this.cargarPrestamosAdmin();
+      this.cargarAdelantosProveedor();
       this.cargarEntradas();
       this.cargarMargenes();
       this.api.inventario().subscribe({
@@ -515,10 +531,149 @@ export class SurtirComponent implements OnInit, OnDestroy {
   }
 
   etiquetaOrigenAbono(a: PedidoAbono): string {
+    if (a.desdeAdelanto) return 'adelanto';
     if (a.conDineroPropio) return 'mi dinero';
     const cat = a.categoriaApartado;
     if (!cat) return 'apartado';
     return this.nombreRubro(cat);
+  }
+
+  get saldoAdelanto(): number {
+    return Number(this.adelantoResumen?.saldoDisponible) || 0;
+  }
+
+  /** Positivo = le debes; negativo = el proveedor te debe. */
+  get netoProveedor(): number {
+    return Math.round((this.deudaTotal - this.saldoAdelanto) * 100) / 100;
+  }
+
+  get teDebeProveedor(): number {
+    return this.netoProveedor < 0 ? Math.round(-this.netoProveedor * 100) / 100 : 0;
+  }
+
+  cargarAdelantosProveedor(): void {
+    this.api.adelantosProveedor().subscribe({
+      next: (r) => {
+        this.errorAdelanto = '';
+        this.adelantoResumen = r;
+        if (!this.adelantoNuevo.fecha) {
+          this.adelantoNuevo.fecha = this.hoyLocal();
+        }
+      },
+      error: (e) => {
+        this.adelantoResumen = null;
+        this.errorAdelanto =
+          e?.error?.error ||
+          'No se pudo cargar el adelanto al proveedor. Reinicia el backend y recarga.';
+      },
+    });
+  }
+
+  alcanzaAdelantoNuevo(): boolean {
+    const monto = Number(this.adelantoNuevo.monto) || 0;
+    if (monto <= 0) return true;
+    if (this.adelantoOrigen === 'MI_DINERO') return true;
+    return monto <= this.saldoProductos + 0.009;
+  }
+
+  registrarAdelanto(): void {
+    const monto = Number(this.adelantoNuevo.monto);
+    if (!this.adelantoNuevo.fecha || !Number.isFinite(monto) || monto <= 0) {
+      this.error = 'Indica fecha y cuánto le adelantas al proveedor';
+      return;
+    }
+    if (this.adelantoOrigen === 'PRODUCTOS' && monto > this.saldoProductos + 0.009) {
+      this.error = `En Productos solo hay $${this.saldoProductos.toFixed(2)}. Usa «Con mi dinero» o un monto menor.`;
+      return;
+    }
+    this.guardandoAdelanto = true;
+    this.error = '';
+    this.api
+      .registrarAdelantoProveedor({
+        fecha: this.adelantoNuevo.fecha,
+        monto,
+        nota: this.adelantoNuevo.nota || null,
+        conDineroPropio: this.adelantoOrigen === 'MI_DINERO',
+        categoria: this.adelantoOrigen === 'PRODUCTOS' ? 'PRODUCTOS' : null,
+      })
+      .subscribe({
+        next: (r) => {
+          this.guardandoAdelanto = false;
+          this.adelantoResumen = r;
+          this.adelantoNuevo = { fecha: this.hoyLocal(), monto: null, nota: '' };
+          const conMiDinero = this.adelantoOrigen === 'MI_DINERO';
+          this.adelantoOrigen = 'PRODUCTOS';
+          const queda = Number(r.saldoDisponible) || 0;
+          if (conMiDinero) {
+            const debe = Math.round((this.saldoMeDebeNegocio + monto) * 100) / 100;
+            this.ok =
+              `Adelanto con tu dinero. El negocio te debe $${debe.toFixed(2)}.` +
+              (queda > 0.009 ? ` El proveedor te queda debiendo $${queda.toFixed(2)}.` : '');
+          } else {
+            this.ok =
+              queda > 0.009
+                ? `Adelanto registrado. El proveedor te queda debiendo $${queda.toFixed(2)}.`
+                : 'Adelanto registrado y aplicado a lo que ya debías.';
+          }
+          this.cargarPedidos();
+          this.cargarSaldoProductos();
+          this.cargarPrestamosAdmin();
+        },
+        error: (e) => {
+          this.guardandoAdelanto = false;
+          this.error = e.error?.error || 'No se pudo registrar el adelanto';
+        },
+      });
+  }
+
+  async eliminarAdelanto(a: AdelantoProveedor): Promise<void> {
+    const ok = await this.confirmDlg.ask(
+      `¿Quitar el adelanto de $${Number(a.monto).toFixed(2)}? Se revierte el gasto o el préstamo.`,
+      { confirmarTexto: 'Quitar' }
+    );
+    if (!ok) return;
+    this.api.eliminarAdelantoProveedor(a.id).subscribe({
+      next: (r) => {
+        this.adelantoResumen = r;
+        this.ok = 'Adelanto eliminado';
+        this.cargarSaldoProductos();
+        this.cargarPrestamosAdmin();
+      },
+      error: (e) => (this.error = e.error?.error || 'No se pudo quitar el adelanto'),
+    });
+  }
+
+  tomarTodoDelAdelanto(p: PedidoRegistrado): void {
+    this.setAbonoOrigen('ADELANTO');
+    this.pagarTodoLoQueFalta(p);
+  }
+
+  aplicarAdelantoAlPedido(p: PedidoRegistrado): void {
+    if (this.saldoAdelanto <= 0.009) {
+      this.error = 'No hay adelanto disponible con el proveedor';
+      return;
+    }
+    if (this.saldoDe(p) <= 0.009) {
+      this.error = 'Este pedido ya está saldado';
+      return;
+    }
+    this.guardandoAbono = true;
+    this.api.aplicarAdelantoPedido(p.id).subscribe({
+      next: (act) => {
+        this.guardandoAbono = false;
+        this.reemplazarPedido(act, true);
+        this.cargarAdelantosProveedor();
+        const falta = this.saldoDe(act);
+        this.ok =
+          falta > 0.009
+            ? `Se tomó del adelanto. Todavía le debes $${falta.toFixed(2)}.`
+            : 'Pedido cubierto con el adelanto.';
+      },
+      error: (e) => {
+        this.guardandoAbono = false;
+        this.error = e.error?.error || 'No se pudo aplicar el adelanto';
+      },
+    });
   }
 
   get pedidosAbiertos(): PedidoRegistrado[] {
@@ -1678,6 +1833,16 @@ export class SurtirComponent implements OnInit, OnDestroy {
       this.ok = this.fechaLimitePago
         ? `Mercancía guardada. Puedes pagar hasta el ${this.fmtFechaDmY(this.fechaLimitePago)}.`
         : 'Mercancía guardada. Indica hasta cuándo puedes pagar (crédito) o registra un pago abajo.';
+      const tomado = (act.abonos || [])
+        .filter((x) => x.desdeAdelanto)
+        .reduce((s, x) => s + (Number(x.monto) || 0), 0);
+      if (tomado > 0.009) {
+        const falta = this.saldoDe(act);
+        this.ok =
+          falta > 0.009
+            ? `Mercancía guardada. Se tomaron $${tomado.toFixed(2)} del adelanto; todavía le debes $${falta.toFixed(2)}.`
+            : `Mercancía guardada. Se cubrió con el adelanto ($${tomado.toFixed(2)}).`;
+      }
       if (aCompletar.length) {
         this.ok +=
           aCompletar.length === 1
@@ -1694,6 +1859,7 @@ export class SurtirComponent implements OnInit, OnDestroy {
       this.reemplazarPedido(act, true);
       this.cargarPedidos();
       this.cargarSaldoProductos();
+      this.cargarAdelantosProveedor();
       this.cargarEntradas();
       this.api.inventario().subscribe({
         next: (p) => (this.productos = p),
@@ -2009,6 +2175,11 @@ export class SurtirComponent implements OnInit, OnDestroy {
 
   alcanzaAbonoNuevo(): boolean {
     if (this.abonoOrigen === 'MI_DINERO') return true;
+    if (this.abonoOrigen === 'ADELANTO') {
+      const monto = Number(this.abonoNuevo.monto) || 0;
+      if (monto <= 0) return true;
+      return monto <= this.saldoAdelanto + 0.009;
+    }
     if (this.abonoOrigen === 'PRODUCTOS') {
       const monto = Number(this.abonoNuevo.monto) || 0;
       if (monto <= 0) return true;
@@ -2044,11 +2215,11 @@ export class SurtirComponent implements OnInit, OnDestroy {
     const total = Number(this.abonoNuevo.monto) || 0;
     if (total <= 0) return 0;
     if (this.abonoOrigen === 'MI_DINERO') return Math.round(total * 100) / 100;
-    if (this.abonoOrigen === 'PRODUCTOS') return 0;
+    if (this.abonoOrigen === 'PRODUCTOS' || this.abonoOrigen === 'ADELANTO') return 0;
     return Math.max(0, Math.round((total - this.sumaAbonoApartados()) * 100) / 100);
   }
 
-  setAbonoOrigen(origen: 'PRODUCTOS' | 'MI_DINERO' | 'MIXTO'): void {
+  setAbonoOrigen(origen: 'PRODUCTOS' | 'MI_DINERO' | 'MIXTO' | 'ADELANTO'): void {
     this.abonoOrigen = origen;
     if (origen === 'MIXTO') {
       this.asegurarPartesMixto();
@@ -2284,16 +2455,14 @@ export class SurtirComponent implements OnInit, OnDestroy {
       this.error = 'Indica fecha y cuánto pagas';
       return;
     }
+    if (this.abonoOrigen === 'ADELANTO') {
+      this.registrarPagoDesdeAdelanto(p, monto);
+      return;
+    }
     if (this.abonoOrigen === 'PRODUCTOS' && monto > this.saldoProductos + 0.009) {
-      const hayAlgunApartado = this.rubrosApartado.some((r) => this.saldoApartadoDe(r.codigo) > 0.009);
-      if (hayAlgunApartado) {
-        this.setAbonoOrigen('MIXTO');
-        this.abonoNuevo.monto = monto;
-        this.repartirMixtoAutomatico();
-      } else {
-        this.error = 'No hay saldo en apartados. Usa «Con mi dinero» o deja a crédito.';
-        return;
-      }
+      this.error =
+        `En Productos solo hay $${this.saldoProductos.toFixed(2)}. Usa «Mixto», «Con mi dinero» o deja a crédito.`;
+      return;
     }
     if (this.abonoOrigen === 'MIXTO') {
       this.asegurarPartesMixto();
@@ -2353,15 +2522,68 @@ export class SurtirComponent implements OnInit, OnDestroy {
   pagarTodoLoQueFalta(p: PedidoRegistrado): void {
     this.abonoNuevo.fecha = this.abonoNuevo.fecha || this.hoyLocal();
     const falta = Math.round(this.saldoDe(p) * 100) / 100;
-    this.abonoNuevo.monto = falta;
-    const totalApartados = this.rubrosApartado.reduce((s, r) => s + this.saldoApartadoDe(r.codigo), 0);
-    if (falta <= this.saldoProductos + 0.009) {
-      this.setAbonoOrigen('PRODUCTOS');
-    } else if (totalApartados > 0.009) {
-      this.setAbonoOrigen('MIXTO');
-    } else {
-      this.setAbonoOrigen('MI_DINERO');
+    if (this.abonoOrigen === 'MI_DINERO') {
+      this.abonoNuevo.monto = falta;
+      this.programarBorrador();
+      return;
     }
+    if (this.abonoOrigen === 'ADELANTO') {
+      if (this.saldoAdelanto <= 0.009) {
+        this.error = 'No hay adelanto disponible con el proveedor';
+        return;
+      }
+      this.abonoNuevo.monto = Math.round(Math.min(falta, this.saldoAdelanto) * 100) / 100;
+      this.programarBorrador();
+      return;
+    }
+    if (this.abonoOrigen === 'MIXTO') {
+      this.abonoNuevo.monto = falta;
+      this.repartirMixtoAutomatico();
+      this.programarBorrador();
+      return;
+    }
+    this.abonoNuevo.monto = falta;
+    this.programarBorrador();
+  }
+
+  private registrarPagoDesdeAdelanto(p: PedidoRegistrado, monto: number): void {
+    if (this.saldoAdelanto <= 0.009) {
+      this.error = 'No hay adelanto disponible con el proveedor';
+      return;
+    }
+    if (monto > this.saldoAdelanto + 0.009) {
+      this.error = `Solo hay $${this.saldoAdelanto.toFixed(2)} de adelanto`;
+      return;
+    }
+    if (monto > this.saldoDe(p) + 0.009) {
+      this.error = `Este pedido solo debe $${this.saldoDe(p).toFixed(2)}`;
+      return;
+    }
+    this.guardandoAbono = true;
+    this.error = '';
+    this.api
+      .aplicarAdelantoPedido(p.id, {
+        fecha: this.abonoNuevo.fecha || this.hoyLocal(),
+        monto,
+      })
+      .subscribe({
+        next: (act) => {
+          this.guardandoAbono = false;
+          this.abonoNuevo = { fecha: this.hoyLocal(), monto: null, nota: '' };
+          this.abonoOrigen = 'PRODUCTOS';
+          const falta = this.saldoDe(act);
+          this.ok =
+            falta > 0.009
+              ? `Se tomaron $${monto.toFixed(2)} del adelanto. Todavía le debes $${falta.toFixed(2)}.`
+              : `Pedido cubierto con el adelanto ($${monto.toFixed(2)}).`;
+          this.reemplazarPedido(act, true);
+          this.cargarAdelantosProveedor();
+        },
+        error: (e) => {
+          this.guardandoAbono = false;
+          this.error = e.error?.error || 'No se pudo tomar el pago del adelanto';
+        },
+      });
   }
 
   /** Pone en el abono solo lo que sí cabe en Productos. */
@@ -2489,7 +2711,12 @@ export class SurtirComponent implements OnInit, OnDestroy {
     const anterior = Number(actual?.monto) || 0;
     const extra = monto - anterior;
     const conDineroPropio = !!actual?.conDineroPropio;
-    if (!conDineroPropio && extra > 0.009 && extra > this.saldoProductos + 0.009) {
+    const desdeAdelanto = !!actual?.desdeAdelanto;
+    if (desdeAdelanto && extra > 0.009 && extra > this.saldoAdelanto + 0.009) {
+      this.error = `Solo quedan $${this.saldoAdelanto.toFixed(2)} de adelanto para subir este pago.`;
+      return;
+    }
+    if (!desdeAdelanto && !conDineroPropio && extra > 0.009 && extra > this.saldoProductos + 0.009) {
       this.error = `En Productos solo hay $${this.saldoProductos.toFixed(2)} para subir este pago.`;
       return;
     }
@@ -2504,9 +2731,12 @@ export class SurtirComponent implements OnInit, OnDestroy {
         next: (act) => {
           this.guardandoAbono = false;
           this.editandoAbonoId = null;
-          this.ok = conDineroPropio
-            ? 'Pago (mi dinero) actualizado'
-            : 'Pago actualizado (gasto en Productos)';
+          this.ok = desdeAdelanto
+            ? 'Pago con adelanto actualizado'
+            : conDineroPropio
+              ? 'Pago (mi dinero) actualizado'
+              : 'Pago actualizado (gasto en Productos)';
+          this.cargarAdelantosProveedor();
           this.reemplazarPedido(act);
           this.cargarSaldoProductos();
           this.cargarPrestamosAdmin();
@@ -2525,12 +2755,15 @@ export class SurtirComponent implements OnInit, OnDestroy {
     if (!ok) return;
     this.api.eliminarAbonoPedido(a.id).subscribe({
       next: (act) => {
-        this.ok = a.conDineroPropio
-          ? 'Pago eliminado (ya no cuenta como préstamo tuyo)'
-          : 'Pago eliminado (se revirtió el gasto en Productos)';
+        this.ok = a.desdeAdelanto
+          ? 'Pago con adelanto eliminado (el dinero vuelve a tu saldo con el proveedor)'
+          : a.conDineroPropio
+            ? 'Pago eliminado (ya no cuenta como préstamo tuyo)'
+            : 'Pago eliminado (se revirtió el gasto en Productos)';
         this.reemplazarPedido(act);
         this.cargarSaldoProductos();
         this.cargarPrestamosAdmin();
+        this.cargarAdelantosProveedor();
       },
       error: (e) => (this.error = e.error?.error || 'No se pudo eliminar el pago'),
     });

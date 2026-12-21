@@ -35,6 +35,10 @@ public class PedidoAbono extends TenantEntity {
   @Column(name = "con_dinero_propio", nullable = false)
   private boolean conDineroPropio = false;
 
+  /** true = se cubrió con adelanto al proveedor; el dinero ya salió al registrar el adelanto. */
+  @Column(name = "desde_adelanto", nullable = false)
+  private boolean desdeAdelanto = false;
+
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
   public Pedido getPedido() { return pedido; }
@@ -49,4 +53,6 @@ public class PedidoAbono extends TenantEntity {
   public void setApartadoId(Long apartadoId) { this.apartadoId = apartadoId; }
   public boolean isConDineroPropio() { return conDineroPropio; }
   public void setConDineroPropio(boolean conDineroPropio) { this.conDineroPropio = conDineroPropio; }
+  public boolean isDesdeAdelanto() { return desdeAdelanto; }
+  public void setDesdeAdelanto(boolean desdeAdelanto) { this.desdeAdelanto = desdeAdelanto; }
 }

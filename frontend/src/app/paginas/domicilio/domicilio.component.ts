@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import {
   ChangeDetectorRef,
   Component,
@@ -77,7 +78,7 @@ interface LineaDom {
     FechaDiaComponent,
     FechaDmYPipe,
     ClearableDirective,
-    SoloNumerosDirective, PageAlertsComponent,
+    SoloNumerosDirective, DineroDirective, PageAlertsComponent,
     ProductoAutocompleteComponent,
   ],
   templateUrl: './domicilio.component.html',

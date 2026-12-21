@@ -1352,7 +1352,7 @@ function textoShareDe(_titulo: string, precios: PrecioItem[]): string {
     'Y muchos productos más · a domicilio o en tienda.',
     '',
     '💳 Aceptamos pago con tarjeta o efectivo',
-    `🕘 Horario de atención: 9:00 am – 8:00 pm`,
+    `🕘 Horario de atención: lunes a domingo de 9 am a 8 pm`,
     `📍 ${DIR}`,
   ].join('\n');
 }
@@ -1848,7 +1848,7 @@ async function renderFlyer(
   footFont(20, Brand.limeSoft);
   ctx.fillText('Servicio a domicilio (dentro del fracc.)', W / 2, footY + 34);
   footFont(20, '#fff');
-  ctx.fillText('Tarjeta o efectivo  ·  9:00 am – 8:00 pm', W / 2, footY + 64);
+  ctx.fillText('Tarjeta o efectivo  ·  lun–dom 9 am a 8 pm', W / 2, footY + 64);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se generó la promo'))), 'image/png', 0.94);

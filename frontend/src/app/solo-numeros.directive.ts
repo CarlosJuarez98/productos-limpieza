@@ -8,7 +8,8 @@ import { Directive, ElementRef, HostListener, Input } from '@angular/core';
  * (numeric → enteros; decimal → permite punto/coma).
  */
 @Directive({
-  selector: 'input[appSoloNumeros], input[inputmode=decimal], input[inputmode=numeric]',
+  selector:
+    'input[appSoloNumeros]:not([appDinero]), input[inputmode=decimal]:not([appDinero]), input[inputmode=numeric]:not([appDinero])',
   standalone: true,
 })
 export class SoloNumerosDirective {

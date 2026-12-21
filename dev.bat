@@ -3,6 +3,24 @@ chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 
+if not defined JAVA_HOME if exist "C:\Program Files\Microsoft\jdk-17.0.21.102-hotspot\bin\java.exe" (
+  set "JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.21.102-hotspot"
+)
+if defined JAVA_HOME set "PATH=%JAVA_HOME%\bin;%PATH%"
+
+where mvn >nul 2>&1
+if errorlevel 1 (
+  for /d %%D in ("A:\Descargas\Desarrollo\apache-maven-*") do (
+    if exist "%%~D\bin\mvn.cmd" set "PATH=%%~D\bin;%PATH%"
+  )
+)
+where mvn >nul 2>&1
+if errorlevel 1 (
+  for /d %%D in ("C:\Program Files\JetBrains\IntelliJ IDEA *") do (
+    if exist "%%~D\plugins\maven-plugin\lib\maven3\bin\mvn.cmd" set "PATH=%%~D\plugins\maven-plugin\lib\maven3\bin;%PATH%"
+  )
+)
+
 set "DOCKER_BIN=C:\Program Files\Docker\Docker\resources\bin"
 if exist "%DOCKER_BIN%\docker.exe" set "PATH=%DOCKER_BIN%;%PATH%"
 

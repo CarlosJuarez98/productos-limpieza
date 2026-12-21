@@ -336,8 +336,8 @@
     <label>
       Monto
       <div class="precio-input">
-        <span class="peso">$</span>
         <input
+          appDinero
           type="text"
           inputmode="decimal"
           [(ngModel)]="mov.monto"
@@ -477,8 +477,8 @@
     <label class="campo-fondo-corte">
       <span class="campo-etiq">Dejas en caja</span>
       <div class="precio-input">
-        <span class="peso">$</span>
         <input
+          appDinero
           type="text"
           inputmode="decimal"
           appClearable

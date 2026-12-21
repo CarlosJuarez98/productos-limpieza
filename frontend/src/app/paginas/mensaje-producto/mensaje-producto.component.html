@@ -1,0 +1,160 @@
+<h2 class="page-title">Mensaje de producto</h2>
+<p class="muted intro">
+  Elige uno o varios productos. Si cuestan lo mismo, el mensaje los manda juntos.
+</p>
+<app-page-alerts [(ok)]="ok" [(error)]="error" />
+
+<section class="panel">
+  <header class="bloque-head">
+    <div class="bloque-titulos">
+      <h3>Productos</h3>
+      <span class="muted mini">
+        {{ seleccionCount }} elegido{{ seleccionCount === 1 ? '' : 's' }}
+      </span>
+    </div>
+    <div class="bloque-acciones">
+      @if (filtro.trim() && filtrados.length) {
+        <button type="button" class="secondary" (click)="elegirBusqueda()">
+          Elegir los de la búsqueda
+        </button>
+      }
+      <button type="button" class="secondary" (click)="quitarSeleccion()" [disabled]="!seleccionCount">
+        Quitar selección
+      </button>
+    </div>
+  </header>
+
+  <label class="filtro">
+    Buscar
+    <input
+      type="search"
+      appClearable
+      [(ngModel)]="filtro"
+      name="filtroMsg"
+      placeholder="Ej. fabuloso"
+      autocomplete="off"
+    />
+  </label>
+
+  @if (cargando) {
+    <p class="muted">Cargando inventario…</p>
+  } @else if (!productos.length) {
+    <p class="muted">No hay productos con precio de venta.</p>
+  } @else {
+    <ul class="prod-lista" role="listbox" aria-multiselectable="true" aria-label="Productos">
+      @for (p of filtrados; track p.id) {
+        <li>
+          <label class="prod-row" [class.sel]="estaElegido(p.id)">
+            <input
+              type="checkbox"
+              [checked]="estaElegido(p.id)"
+              (change)="elegir(p)"
+            />
+            <span class="prod-nom">{{ p.nombre }}</span>
+            <span class="prod-precio">{{ precioLabel(p) }}</span>
+          </label>
+        </li>
+      } @empty {
+        <li class="muted">Ningún producto coincide con la búsqueda.</li>
+      }
+    </ul>
+  }
+</section>
+
+@if (seleccionCount) {
+  <section class="panel" style="margin-top: 1rem">
+    <header class="bloque-head">
+      <div class="bloque-titulos">
+        <h3>Precios del mensaje</h3>
+        <span class="muted mini">
+          @if (grupos.length === 1 && seleccionCount > 1) {
+            Todos al mismo precio
+          } @else if (grupos.length > 1) {
+            {{ grupos.length }} precios distintos
+          } @else {
+            {{ esPieza ? 'Se vende por pieza' : 'Se vende por litro' }}
+          }
+        </span>
+      </div>
+    </header>
+
+    @for (g of grupos; track g.precioUnitario + (g.pieza ? '-p' : '-l')) {
+      <div class="grupo-precio">
+        <p class="grupo-tit">{{ tituloGrupo(g) }}</p>
+        @if (g.nombres.length > 1) {
+          <p class="muted mini grupo-noms">{{ g.nombres.join(' · ') }}</p>
+        }
+        <ul class="precios-vista">
+          @for (l of g.lineas; track l.etiqueta) {
+            <li>
+              <span>{{ l.etiqueta }}</span>
+              <strong>{{ precioLinea(l.precio) }}</strong>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (puedeCantidadExtra) {
+      <label class="campo-cant">
+        {{ esPieza ? 'Otra cantidad (piezas)' : 'Otra cantidad (litros)' }}
+        <input
+          type="text"
+          [attr.inputmode]="esPieza ? 'numeric' : 'decimal'"
+          [appSoloNumeros]="esPieza ? 'enteros' : 'decimal'"
+          appClearable
+          [ngModel]="cantidadExtra"
+          (ngModelChange)="onCantidadExtra($event)"
+          name="cantidadExtra"
+          [placeholder]="esPieza ? 'Ej. 3' : 'Ej. 2 o 1.5'"
+          autocomplete="off"
+        />
+        <span class="muted mini">Si te piden una cantidad distinta, escríbela y se suma al mensaje.</span>
+      </label>
+    } @else {
+      <p class="muted mini">Hay productos por litro y por pieza. La otra cantidad se usa cuando todos se venden igual.</p>
+    }
+  </section>
+}
+
+<section class="panel" style="margin-top: 1rem">
+  <header class="bloque-head">
+    <div class="bloque-titulos">
+      <h3>Texto WhatsApp</h3>
+    </div>
+    <div class="bloque-acciones">
+      <button type="button" class="secondary" (click)="regenerarTexto()" [disabled]="!texto">
+        Regenerar
+      </button>
+      <button type="button" class="secondary" (click)="copiar()" [disabled]="enviando || !texto">
+        Copiar
+      </button>
+      <button
+        type="button"
+        class="btn-whatsapp"
+        (click)="enviarWhatsApp()"
+        [disabled]="enviando || !texto"
+        [attr.title]="enviando ? 'Enviando…' : 'Enviar por WhatsApp'"
+      >
+        @if (enviando) {
+          …
+        } @else {
+          <span class="wa-label-full">Enviar por WhatsApp</span>
+          <span class="wa-label-short">WhatsApp</span>
+        }
+      </button>
+    </div>
+  </header>
+
+  @if (!texto) {
+    <p class="muted">Elige uno o varios productos para armar el mensaje.</p>
+  } @else {
+    <textarea
+      class="texto-wa"
+      rows="16"
+      [(ngModel)]="texto"
+      name="textoWa"
+      aria-label="Texto para WhatsApp"
+    ></textarea>
+  }
+</section>

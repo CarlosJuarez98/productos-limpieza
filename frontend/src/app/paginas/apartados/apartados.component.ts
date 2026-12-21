@@ -1,3 +1,4 @@
+import { DineroDirective } from '../../dinero.directive';
 import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -18,6 +19,7 @@ import { PaginacionEstado } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
 import { ClearableDirective } from '../../clearable.directive';
 import { SoloNumerosDirective } from '../../solo-numeros.directive';
+import { formatDineroModelo, parseDinero } from '../../dinero.util';
 import { enfocarInput, inputsVisiblesDe, navegarCampos, programarEnfoque } from '../../captura-focus.util';
 
 /** Línea de gasto: partes sumadas (+) + monto en captura. */
@@ -41,7 +43,7 @@ interface GastoForm {
     FechaDiaComponent,
     PaginadorComponent,
     ClearableDirective,
-    SoloNumerosDirective, PageAlertsComponent,
+    SoloNumerosDirective, DineroDirective, PageAlertsComponent,
   ],
   templateUrl: './apartados.component.html',
   styleUrl: './apartados.component.scss',
@@ -278,23 +280,12 @@ export class ApartadosComponent implements OnInit {
   onMontoInput(codigo: string, ev: Event): void {
     const el = ev.target as HTMLInputElement;
     const raw = el.value;
-    if (raw === '' || raw == null) {
+    if (raw === '' || raw == null || raw === '$') {
       this.montos[codigo] = null;
       return;
     }
-    // Acepta punto o coma decimal; no reescribe el input mientras escriben "10." / "0,5".
-    const normalized = String(raw).trim().replace(/,/g, '.');
-    if (!/^\d*\.?\d{0,2}$/.test(normalized)) {
-      el.value = this.montos[codigo] != null ? String(this.montos[codigo]) : '';
-      return;
-    }
-    if (normalized === '.' || normalized.endsWith('.')) {
-      const base = normalized === '.' ? 0 : Number(normalized.slice(0, -1));
-      this.montos[codigo] = Number.isFinite(base) ? base : null;
-      return;
-    }
-    const limpio = Number(normalized);
-    if (!Number.isFinite(limpio)) {
+    const limpio = parseDinero(raw);
+    if (limpio == null) {
       return;
     }
     if (limpio < 0) {
@@ -310,7 +301,7 @@ export class ApartadosComponent implements OnInit {
     this.montos[codigo] = valor;
     // Solo fuerza el valor si se tocó el tope de disponible (no al tipear decimales).
     if (valor < limpio) {
-      el.value = String(valor);
+      el.value = formatDineroModelo(valor);
     }
     this.cdr.detectChanges();
   }
