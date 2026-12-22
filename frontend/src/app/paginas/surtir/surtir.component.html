@@ -52,15 +52,23 @@
         type="button"
         class="chip-origen"
         [class.activo]="adelantoOrigen === 'PRODUCTOS'"
-        (click)="adelantoOrigen = 'PRODUCTOS'"
+        (click)="setAdelantoOrigen('PRODUCTOS')"
       >
         De Productos
       </button>
       <button
         type="button"
         class="chip-origen"
+        [class.activo]="adelantoOrigen === 'MIXTO'"
+        (click)="setAdelantoOrigen('MIXTO')"
+      >
+        Mixto
+      </button>
+      <button
+        type="button"
+        class="chip-origen"
         [class.activo]="adelantoOrigen === 'MI_DINERO'"
-        (click)="adelantoOrigen = 'MI_DINERO'"
+        (click)="setAdelantoOrigen('MI_DINERO')"
       >
         Con mi dinero
       </button>
@@ -73,6 +81,10 @@
           <strong>${{ (saldoMeDebeNegocio + num(adelantoNuevo.monto)) | number: '1.2-2' }}</strong>
         }
         .
+      </p>
+    } @else if (adelantoOrigen === 'MIXTO') {
+      <p class="muted hint-inline">
+        Tomas de uno o varios apartados; lo que falte lo prestas tú (el negocio te lo debe).
       </p>
     } @else {
       <p class="muted hint-inline">
@@ -100,6 +112,7 @@
           name="adelM"
           placeholder="$0.00"
           [class.input-warn]="!alcanzaAdelantoNuevo() && num(adelantoNuevo.monto) > 0"
+          (ngModelChange)="onAdelantoMontoChange()"
           (keydown.enter)="registrarAdelanto(); $event.preventDefault()"
         />
       </label>
@@ -111,6 +124,75 @@
         {{ guardandoAdelanto ? 'Guardando…' : 'Registrar adelanto' }}
       </button>
     </div>
+    @if (adelantoOrigen === 'MIXTO' && num(adelantoNuevo.monto) > 0) {
+      <div class="split-apartados">
+        @for (parte of adelantoPartes; track $index) {
+          <div class="alta-manual-fila split-fila">
+            <label class="campo">
+              Apartado
+              <select
+                [(ngModel)]="parte.categoria"
+                [name]="'adelCat' + $index"
+                (ngModelChange)="onParteAdelantoMontoChange($index)"
+              >
+                @for (r of rubrosApartado; track r.codigo) {
+                  <option [value]="r.codigo">
+                    {{ r.nombre }} (${{ saldoApartadoDe(r.codigo) | number: '1.2-2' }})
+                  </option>
+                }
+              </select>
+            </label>
+            <label class="campo">
+              Monto
+              <input
+                appDinero
+                type="text"
+                inputmode="decimal"
+                appSoloNumeros
+                [(ngModel)]="parte.monto"
+                [name]="'adelParteM' + $index"
+                [class.input-warn]="
+                  num(parte.monto) > 0 && num(parte.monto) > saldoApartadoDe(parte.categoria) + 0.009
+                "
+                (ngModelChange)="onParteAdelantoMontoChange($index)"
+              />
+            </label>
+            <button
+              type="button"
+              class="icon-btn danger"
+              title="Quitar apartado"
+              (click)="quitarParteAdelanto($index)"
+              [disabled]="adelantoPartes.length <= 1"
+            >
+              ×
+            </button>
+          </div>
+        }
+        <div class="alta-manual-fila split-fila">
+          <button type="button" class="secondary" (click)="agregarParteAdelanto()">+ Apartado</button>
+          <label class="campo">
+            Mi dinero
+            <input
+              appDinero
+              type="text"
+              class="input-readonly"
+              [ngModel]="parteAdelantoMiDinero()"
+              name="adelMio"
+              readonly
+              tabindex="-1"
+            />
+          </label>
+        </div>
+        <p class="muted hint-inline split-resumen">
+          Apartados ${{ sumaAdelantoApartados() | number: '1.2-2' }}
+          + tuyos ${{ parteAdelantoMiDinero() | number: '1.2-2' }}
+          = ${{ num(adelantoNuevo.monto) | number: '1.2-2' }}
+          @if (parteAdelantoMiDinero() > 0.009) {
+            · el negocio te deberá ${{ parteAdelantoMiDinero() | number: '1.2-2' }} más
+          }
+        </p>
+      </div>
+    }
     @if ((adelantoResumen?.movimientos || []).length) {
       <button
         type="button"
@@ -128,22 +210,76 @@
       @if (adelantoHistorialAbierto) {
         <ul class="abonos-lista adelanto-lista">
           @for (a of adelantoResumen?.movimientos || []; track a.id) {
-            <li>
+            <li [class.editando-fila]="editandoAdelantoId === a.id">
               <span>{{ a.fecha | fechaDmY }} · ${{ a.monto | number: '1.2-2' }}</span>
               <span
                 class="item-tag"
                 [class.tag-mi-dinero]="a.conDineroPropio"
                 [class.tag-apartado-pago]="!a.conDineroPropio"
               >
-                {{ a.conDineroPropio ? 'mi dinero' : 'Productos' }}
+                {{ etiquetaOrigenAdelanto(a) }}
               </span>
               @if (a.nota) {
                 <span class="muted"> {{ a.nota }}</span>
               }
               <span class="abono-acc">
+                <button type="button" class="icon-btn" title="Editar adelanto" (click)="editarAdelanto(a)">✎</button>
                 <button type="button" class="danger" title="Quitar adelanto" (click)="eliminarAdelanto(a)">×</button>
               </span>
             </li>
+            @if (editandoAdelantoId === a.id) {
+              <li class="adelanto-edit-fila">
+                <div class="alta-manual-fila">
+                  <label class="campo">
+                    Fecha
+                    <app-fecha-dia
+                      [(ngModel)]="editAdelanto.fecha"
+                      [name]="'editAdelF' + a.id"
+                      ariaLabel="Fecha del adelanto"
+                    />
+                  </label>
+                  <label class="campo">
+                    Monto
+                    <input
+                      appDinero
+                      type="text"
+                      inputmode="decimal"
+                      appSoloNumeros
+                      appClearable
+                      [(ngModel)]="editAdelanto.monto"
+                      [name]="'editAdelM' + a.id"
+                      placeholder="$0.00"
+                    />
+                  </label>
+                  <label class="campo">
+                    Origen
+                    <select
+                      [ngModel]="editAdelanto.conDineroPropio ? 'MI_DINERO' : editAdelanto.categoria"
+                      (ngModelChange)="setEditAdelantoOrigen($event)"
+                      [name]="'editAdelO' + a.id"
+                    >
+                      <option value="MI_DINERO">Con mi dinero</option>
+                      @for (r of rubrosApartado; track r.codigo) {
+                        <option [value]="r.codigo">{{ r.nombre }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="campo">
+                    Nota
+                    <input
+                      type="text"
+                      [(ngModel)]="editAdelanto.nota"
+                      [name]="'editAdelN' + a.id"
+                      placeholder="opcional"
+                    />
+                  </label>
+                  <button type="button" (click)="guardarEdicionAdelanto()" [disabled]="guardandoEditAdelanto">
+                    {{ guardandoEditAdelanto ? 'Guardando…' : 'Guardar' }}
+                  </button>
+                  <button type="button" class="secondary" (click)="cancelarEditarAdelanto()">Cancelar</button>
+                </div>
+              </li>
+            }
           }
         </ul>
       }

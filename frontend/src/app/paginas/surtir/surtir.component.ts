@@ -186,10 +186,21 @@ export class SurtirComponent implements OnInit, OnDestroy {
     monto: null as number | null,
     nota: '',
   };
-  adelantoOrigen: 'PRODUCTOS' | 'MI_DINERO' = 'PRODUCTOS';
+  adelantoOrigen: 'PRODUCTOS' | 'MI_DINERO' | 'MIXTO' = 'PRODUCTOS';
+  /** En MIXTO: líneas de apartados (el faltante del total = mi dinero). */
+  adelantoPartes: { categoria: string; monto: number | null }[] = [];
   guardandoAdelanto = false;
   /** Historial de adelantos: oculto hasta que lo abras. */
   adelantoHistorialAbierto = false;
+  editandoAdelantoId: number | null = null;
+  editAdelanto = {
+    fecha: '',
+    monto: null as number | null,
+    nota: '',
+    conDineroPropio: false,
+    categoria: 'PRODUCTOS',
+  };
+  guardandoEditAdelanto = false;
   /** Rubros de apartados para elegir de dónde te pagan. */
   rubrosApartado: ApartadoRubro[] = [];
   saldosApartado: Record<string, number> = {};
@@ -573,7 +584,137 @@ export class SurtirComponent implements OnInit, OnDestroy {
     const monto = Number(this.adelantoNuevo.monto) || 0;
     if (monto <= 0) return true;
     if (this.adelantoOrigen === 'MI_DINERO') return true;
-    return monto <= this.saldoProductos + 0.009;
+    if (this.adelantoOrigen === 'PRODUCTOS') {
+      return monto <= this.saldoProductos + 0.009;
+    }
+    for (const parte of this.adelantoPartes) {
+      const m = Number(parte.monto) || 0;
+      if (m <= 0) continue;
+      if (m > this.saldoApartadoDe(parte.categoria) + 0.009) return false;
+    }
+    return true;
+  }
+
+  setAdelantoOrigen(origen: 'PRODUCTOS' | 'MI_DINERO' | 'MIXTO'): void {
+    this.adelantoOrigen = origen;
+    if (origen === 'MIXTO') {
+      this.asegurarPartesAdelanto();
+      this.repartirAdelantoMixto();
+    } else {
+      this.adelantoPartes = [];
+    }
+  }
+
+  onAdelantoMontoChange(): void {
+    if (this.adelantoOrigen === 'MIXTO') {
+      this.repartirAdelantoMixto();
+    }
+  }
+
+  private asegurarPartesAdelanto(): void {
+    if (this.adelantoPartes.length) return;
+    const conSaldo = this.rubrosApartado.filter((r) => this.saldoApartadoDe(r.codigo) > 0.009);
+    if (conSaldo.length) {
+      this.adelantoPartes = conSaldo.map((r) => ({ categoria: r.codigo, monto: null }));
+    } else {
+      const def = this.rubrosApartado[0]?.codigo || 'PRODUCTOS';
+      this.adelantoPartes = [{ categoria: def, monto: null }];
+    }
+  }
+
+  private repartirAdelantoMixto(): void {
+    this.asegurarPartesAdelanto();
+    let resto = Number(this.adelantoNuevo.monto) || 0;
+    if (resto <= 0) {
+      for (const parte of this.adelantoPartes) parte.monto = null;
+      return;
+    }
+    for (const parte of this.adelantoPartes) {
+      if (resto <= 0.009) {
+        parte.monto = null;
+        continue;
+      }
+      const disp = this.saldoApartadoDe(parte.categoria);
+      const toma = Math.min(resto, disp);
+      parte.monto = toma > 0.009 ? Math.round(toma * 100) / 100 : null;
+      resto = Math.round((resto - (parte.monto || 0)) * 100) / 100;
+    }
+  }
+
+  sumaAdelantoApartados(): number {
+    let s = 0;
+    for (const parte of this.adelantoPartes) {
+      const m = Number(parte.monto);
+      if (Number.isFinite(m) && m > 0) s += m;
+    }
+    return Math.round(s * 100) / 100;
+  }
+
+  parteAdelantoMiDinero(): number {
+    const total = Number(this.adelantoNuevo.monto) || 0;
+    if (total <= 0) return 0;
+    if (this.adelantoOrigen === 'MI_DINERO') return Math.round(total * 100) / 100;
+    if (this.adelantoOrigen === 'PRODUCTOS') return 0;
+    return Math.max(0, Math.round((total - this.sumaAdelantoApartados()) * 100) / 100);
+  }
+
+  agregarParteAdelanto(): void {
+    const usados = new Set(this.adelantoPartes.map((p) => p.categoria));
+    const libre = this.rubrosApartado.find((r) => !usados.has(r.codigo));
+    if (!libre) {
+      this.error = 'Ya agregaste todos los apartados';
+      return;
+    }
+    this.adelantoPartes = [...this.adelantoPartes, { categoria: libre.codigo, monto: null }];
+  }
+
+  quitarParteAdelanto(ix: number): void {
+    if (this.adelantoPartes.length <= 1) return;
+    this.adelantoPartes = this.adelantoPartes.filter((_, i) => i !== ix);
+    this.repartirAdelantoMixto();
+  }
+
+  onParteAdelantoMontoChange(ix: number): void {
+    const parte = this.adelantoPartes[ix];
+    if (!parte) return;
+    let m = Number(parte.monto);
+    if (!Number.isFinite(m) || m < 0) m = 0;
+    const maxCat = this.saldoApartadoDe(parte.categoria);
+    const total = Number(this.adelantoNuevo.monto) || 0;
+    const otros = this.adelantoPartes.reduce((s, p, i) => {
+      if (i === ix) return s;
+      const v = Number(p.monto);
+      return s + (Number.isFinite(v) && v > 0 ? v : 0);
+    }, 0);
+    const maxTotal = Math.max(0, total - otros);
+    m = Math.min(m, maxCat, maxTotal);
+    parte.monto = m > 0 ? Math.round(m * 100) / 100 : null;
+  }
+
+  private armarPartesAdelanto(monto: number): { categoria: string; monto: number }[] {
+    if (this.adelantoOrigen === 'MI_DINERO') {
+      return [{ categoria: 'MI_DINERO', monto }];
+    }
+    if (this.adelantoOrigen === 'PRODUCTOS') {
+      return [{ categoria: 'PRODUCTOS', monto }];
+    }
+    const partes: { categoria: string; monto: number }[] = [];
+    for (const p of this.adelantoPartes) {
+      const m = Number(p.monto);
+      if (Number.isFinite(m) && m > 0.009) {
+        partes.push({ categoria: p.categoria, monto: Math.round(m * 100) / 100 });
+      }
+    }
+    const mio = this.parteAdelantoMiDinero();
+    if (mio > 0.009) {
+      partes.push({ categoria: 'MI_DINERO', monto: mio });
+    }
+    return partes;
+  }
+
+  etiquetaOrigenAdelanto(a: AdelantoProveedor): string {
+    if (a.conDineroPropio) return 'mi dinero';
+    return this.nombreRubro(a.categoriaApartado || 'PRODUCTOS');
   }
 
   registrarAdelanto(): void {
@@ -583,9 +724,28 @@ export class SurtirComponent implements OnInit, OnDestroy {
       return;
     }
     if (this.adelantoOrigen === 'PRODUCTOS' && monto > this.saldoProductos + 0.009) {
-      this.error = `En Productos solo hay $${this.saldoProductos.toFixed(2)}. Usa «Con mi dinero» o un monto menor.`;
+      this.error = `En Productos solo hay $${this.saldoProductos.toFixed(2)}. Usa «Mixto» o «Con mi dinero».`;
       return;
     }
+    if (this.adelantoOrigen === 'MIXTO') {
+      this.asegurarPartesAdelanto();
+    }
+    const partes = this.armarPartesAdelanto(monto);
+    const suma = Math.round(partes.reduce((s, x) => s + x.monto, 0) * 100) / 100;
+    if (Math.abs(suma - monto) > 0.02) {
+      this.error = 'La suma de apartados + tu dinero debe igualar el adelanto';
+      return;
+    }
+    for (const parte of partes) {
+      if (parte.categoria === 'MI_DINERO') continue;
+      const disp = this.saldoApartadoDe(parte.categoria);
+      if (parte.monto > disp + 0.009) {
+        this.error = `En ${this.nombreRubro(parte.categoria)} solo hay $${disp.toFixed(2)}`;
+        return;
+      }
+    }
+    const deMio = partes.filter((x) => x.categoria === 'MI_DINERO').reduce((s, x) => s + x.monto, 0);
+    const deApts = Math.round((monto - deMio) * 100) / 100;
     this.guardandoAdelanto = true;
     this.error = '';
     this.api
@@ -593,19 +753,22 @@ export class SurtirComponent implements OnInit, OnDestroy {
         fecha: this.adelantoNuevo.fecha,
         monto,
         nota: this.adelantoNuevo.nota || null,
-        conDineroPropio: this.adelantoOrigen === 'MI_DINERO',
-        categoria: this.adelantoOrigen === 'PRODUCTOS' ? 'PRODUCTOS' : null,
+        partes,
       })
       .subscribe({
         next: (r) => {
           this.guardandoAdelanto = false;
           this.adelantoResumen = r;
           this.adelantoNuevo = { fecha: this.hoyLocal(), monto: null, nota: '' };
-          const conMiDinero = this.adelantoOrigen === 'MI_DINERO';
+          this.adelantoPartes = [];
           this.adelantoOrigen = 'PRODUCTOS';
           const queda = Number(r.saldoDisponible) || 0;
-          if (conMiDinero) {
-            const debe = Math.round((this.saldoMeDebeNegocio + monto) * 100) / 100;
+          if (deMio > 0.009 && deApts > 0.009) {
+            this.ok =
+              `Adelanto mixto: $${deApts.toFixed(2)} de apartados + $${deMio.toFixed(2)} de tu dinero.` +
+              (queda > 0.009 ? ` El proveedor te queda debiendo $${queda.toFixed(2)}.` : '');
+          } else if (deMio > 0.009) {
+            const debe = Math.round((this.saldoMeDebeNegocio + deMio) * 100) / 100;
             this.ok =
               `Adelanto con tu dinero. El negocio te debe $${debe.toFixed(2)}.` +
               (queda > 0.009 ? ` El proveedor te queda debiendo $${queda.toFixed(2)}.` : '');
@@ -626,12 +789,72 @@ export class SurtirComponent implements OnInit, OnDestroy {
       });
   }
 
+  editarAdelanto(a: AdelantoProveedor): void {
+    this.editandoAdelantoId = a.id;
+    this.editAdelanto = {
+      fecha: a.fecha,
+      monto: Number(a.monto),
+      nota: a.nota || '',
+      conDineroPropio: !!a.conDineroPropio,
+      categoria: a.categoriaApartado || 'PRODUCTOS',
+    };
+    this.adelantoHistorialAbierto = true;
+  }
+
+  cancelarEditarAdelanto(): void {
+    this.editandoAdelantoId = null;
+    this.guardandoEditAdelanto = false;
+  }
+
+  setEditAdelantoOrigen(valor: string): void {
+    if (valor === 'MI_DINERO') {
+      this.editAdelanto.conDineroPropio = true;
+      return;
+    }
+    this.editAdelanto.conDineroPropio = false;
+    this.editAdelanto.categoria = valor || 'PRODUCTOS';
+  }
+
+  guardarEdicionAdelanto(): void {
+    if (this.editandoAdelantoId == null) return;
+    const monto = Number(this.editAdelanto.monto);
+    if (!this.editAdelanto.fecha || !Number.isFinite(monto) || monto <= 0) {
+      this.error = 'Indica fecha y monto del adelanto';
+      return;
+    }
+    this.guardandoEditAdelanto = true;
+    this.error = '';
+    this.api
+      .actualizarAdelantoProveedor(this.editandoAdelantoId, {
+        fecha: this.editAdelanto.fecha,
+        monto,
+        nota: this.editAdelanto.nota || null,
+        conDineroPropio: this.editAdelanto.conDineroPropio,
+        categoria: this.editAdelanto.conDineroPropio ? null : this.editAdelanto.categoria,
+      })
+      .subscribe({
+        next: (r) => {
+          this.guardandoEditAdelanto = false;
+          this.adelantoResumen = r;
+          this.cancelarEditarAdelanto();
+          this.ok = 'Adelanto actualizado';
+          this.cargarSaldoProductos();
+          this.cargarPrestamosAdmin();
+        },
+        error: (e) => {
+          this.guardandoEditAdelanto = false;
+          this.error = e.error?.error || 'No se pudo actualizar el adelanto';
+        },
+      });
+  }
+
   async eliminarAdelanto(a: AdelantoProveedor): Promise<void> {
     const ok = await this.confirmDlg.ask(
       `¿Quitar el adelanto de $${Number(a.monto).toFixed(2)}? Se revierte el gasto o el préstamo.`,
       { confirmarTexto: 'Quitar' }
     );
     if (!ok) return;
+    if (this.editandoAdelantoId === a.id) this.cancelarEditarAdelanto();
     this.api.eliminarAdelantoProveedor(a.id).subscribe({
       next: (r) => {
         this.adelantoResumen = r;

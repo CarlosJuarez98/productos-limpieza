@@ -349,6 +349,110 @@
         <button type="button" (click)="guardarIngresoIndependiente()">Registrar</button>
       </div>
     </div>
+
+    <div class="ind-hist" id="apartado-fuera-caja" data-pag-top>
+      <h4 class="ind-hist-titulo">
+        Historial
+        <span class="saldo-inline">${{ totalIndependientes | number: '1.2-2' }}</span>
+      </h4>
+      @if (!movimientosIndependientes.length) {
+        <p class="muted">Aún no hay ingresos fuera de caja registrados.</p>
+      } @else {
+        <div class="table-wrap hist-tabla">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Apartado</th>
+                <th>Monto</th>
+                <th>Motivo</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of pagMovInd().paginaItems; track a.id) {
+                <tr [class.editando-fila]="editandoId === a.id">
+                  <td>{{ a.fecha | fechaDmY }}</td>
+                  <td>{{ nombreRubro(a.categoria) }}</td>
+                  <td class="money">${{ a.ingreso | number: '1.2-2' }}</td>
+                  <td class="motivo">{{ a.motivo || '—' }}</td>
+                  <td class="actions">
+                    <button type="button" class="icon-btn" title="Editar" (click)="editar(a)">✎</button>
+                    <button type="button" class="danger" (click)="eliminar(a.id)" title="Eliminar">×</button>
+                  </td>
+                </tr>
+                @if (editandoId === a.id) {
+                  <tr class="fila-edicion">
+                    <td colspan="5">
+                      <form class="form-grid form-edicion" (ngSubmit)="guardarEdicion()">
+                        <label>
+                          Fecha
+                          <app-fecha-dia
+                            [(ngModel)]="formEdit.fecha"
+                            [name]="'editIndFecha' + a.id"
+                            [max]="hoyLocal()"
+                            [required]="true"
+                            ariaLabel="Fecha del ingreso"
+                          />
+                        </label>
+                        <label>
+                          Apartado
+                          <select [(ngModel)]="formEdit.categoria" [name]="'editIndCat' + a.id" required>
+                            @for (r of rubrosParaEdicion(); track r.id) {
+                              <option [value]="r.codigo">{{ r.nombre }}</option>
+                            }
+                          </select>
+                        </label>
+                        <label>
+                          Monto
+                          <div class="precio-input">
+                            <input
+                              appDinero
+                              type="text"
+                              inputmode="decimal"
+                              appSoloNumeros
+                              appClearable
+                              [(ngModel)]="formEdit.ingreso"
+                              [name]="'editIndMonto' + a.id"
+                              required
+                            />
+                          </div>
+                        </label>
+                        <label>
+                          Motivo
+                          <input
+                            appClearable
+                            [(ngModel)]="formEdit.motivo"
+                            [name]="'editIndMotivo' + a.id"
+                            placeholder="Opcional"
+                          />
+                        </label>
+                        <div class="reparto-actions">
+                          <button type="submit" [disabled]="guardandoEdit">Guardar</button>
+                          <button type="button" class="btn-mini ghost" (click)="cancelarEdicion()">
+                            Cancelar
+                          </button>
+                        </div>
+                      </form>
+                      <app-page-alerts [(error)]="errorEdit" />
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-paginador
+          [total]="pagMovInd().total"
+          [pagina]="pagMovInd().pagina"
+          [pageSize]="pagMovInd().pageSize"
+          ariaLabel="Páginas ingresos fuera de caja"
+          scrollAncla="#apartado-fuera-caja"
+          (prev)="pagMovInd().anterior()"
+          (next)="pagMovInd().siguiente()"
+        />
+      }
+    </div>
   }
 </section>
 
@@ -467,7 +571,7 @@
                                     <label>
                                       Apartado
                                       <select [(ngModel)]="formEdit.categoria" [name]="'editCat' + a.id" required>
-                                        @for (r of rubros; track r.id) {
+                                        @for (r of rubrosParaEdicion(); track r.id) {
                                           <option [value]="r.codigo">{{ r.nombre }}</option>
                                         }
                                       </select>
@@ -487,13 +591,14 @@
                                         />
                                       </div>
                                     </label>
-                                    @if (formEdit.tipo === 'GASTO') {
+                                    @if (formEdit.tipo === 'GASTO' || esIndependiente(formEdit.categoria)) {
                                       <label>
                                         Motivo
                                         <input
                                           appClearable
                                           [(ngModel)]="formEdit.motivo"
                                           [name]="'editMotivo' + a.id"
+                                          [placeholder]="formEdit.tipo === 'GASTO' ? '' : 'Opcional'"
                                         />
                                       </label>
                                     }

@@ -120,6 +120,27 @@ export class ApartadosComponent implements OnInit {
     return this.rubros.filter((r) => !r.liquidaCorte);
   }
 
+  /** Códigos de rubros fuera de caja. */
+  private get codigosIndependientes(): Set<string> {
+    return new Set(this.rubrosIndependientes.map((r) => r.codigo));
+  }
+
+  /** Ingresos registrados en apartados fuera de caja (para corregir). */
+  get movimientosIndependientes(): Apartado[] {
+    const codigos = this.codigosIndependientes;
+    return (this.data?.movimientos ?? [])
+      .filter((a) => a.tipo === 'INGRESO' && codigos.has(a.categoria))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
+  }
+
+  get totalIndependientes(): number {
+    return (
+      Math.round(
+        this.movimientosIndependientes.reduce((s, a) => s + (Number(a.ingreso) || 0), 0) * 100
+      ) / 100
+    );
+  }
+
   /** Ingreso fuera de caja (p. ej. luz compartida: llega cada N días). */
   formInd = {
     fecha: this.hoyLocal(),
@@ -127,6 +148,8 @@ export class ApartadosComponent implements OnInit {
     monto: null as number | null,
     motivo: '',
   };
+
+  private pagInd = new PaginacionEstado<Apartado>();
 
   hoyLocal(): string {
     const d = new Date();
@@ -159,9 +182,30 @@ export class ApartadosComponent implements OnInit {
           }
         }
         this.syncPaginadores(true);
+        this.pagInd.setItems(this.movimientosIndependientes, true);
       },
       error: (e) => (this.error = e.error?.error || 'No se pudieron cargar apartados'),
     });
+  }
+
+  pagMovInd(): PaginacionEstado<Apartado> {
+    return this.pagInd;
+  }
+
+  nombreRubro(codigo: string): string {
+    return this.rubros.find((r) => r.codigo === codigo)?.nombre ?? codigo;
+  }
+
+  esIndependiente(codigo: string): boolean {
+    return this.codigosIndependientes.has(codigo);
+  }
+
+  /** Al editar un ingreso fuera de caja, solo permite cambiar entre esos rubros. */
+  rubrosParaEdicion(): ApartadoRubro[] {
+    if (this.formEdit.tipo === 'INGRESO' && this.esIndependiente(this.formEdit.categoria)) {
+      return this.rubrosIndependientes;
+    }
+    return this.rubros;
   }
 
   private syncMontosKeys(): void {
@@ -612,10 +656,16 @@ export class ApartadosComponent implements OnInit {
   }
 
   async eliminar(id: number): Promise<void> {
-    const ok = await this.confirmDlg.ask('¿Eliminar movimiento de apartado?', { confirmarTexto: 'Eliminar' });
+    const ok = await this.confirmDlg.ask('¿Eliminar este registro?', { confirmarTexto: 'Eliminar' });
     if (!ok) return;
     if (this.editandoId === id) this.cancelarEdicion();
-    this.api.eliminarApartado(id).subscribe({ next: () => this.cargar() });
+    this.api.eliminarApartado(id).subscribe({
+      next: () => {
+        this.ok = 'Registro eliminado';
+        this.cargar();
+      },
+      error: (e) => (this.error = e.error?.error || 'No se pudo eliminar'),
+    });
   }
 
   editar(a: Apartado): void {
@@ -681,6 +731,7 @@ export class ApartadosComponent implements OnInit {
       .subscribe({
         next: () => {
           this.guardandoEdit = false;
+          this.ok = 'Registro actualizado';
           this.cancelarEdicion();
           this.cargar();
         },
