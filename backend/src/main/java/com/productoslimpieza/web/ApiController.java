@@ -524,6 +524,12 @@ public class ApiController {
     return adelantoProveedorService.registrar(req);
   }
 
+  @PutMapping("/adelantos-proveedor/{id}")
+  public AdelantoProveedorResumenDto actualizarAdelantoProveedor(
+      @PathVariable Long id, @Valid @RequestBody AdelantoProveedorRequest req) {
+    return adelantoProveedorService.actualizar(id, req);
+  }
+
   @DeleteMapping("/adelantos-proveedor/{id}")
   public AdelantoProveedorResumenDto eliminarAdelantoProveedor(@PathVariable Long id) {
     return adelantoProveedorService.eliminar(id);

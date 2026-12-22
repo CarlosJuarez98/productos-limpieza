@@ -437,8 +437,22 @@ export class ApiService {
     nota?: string | null;
     conDineroPropio?: boolean;
     categoria?: string | null;
+    partes?: { categoria: string; monto: number }[];
   }): Observable<AdelantoProveedorResumen> {
     return this.http.post<AdelantoProveedorResumen>(`${this.base}/adelantos-proveedor`, body);
+  }
+
+  actualizarAdelantoProveedor(
+    id: number,
+    body: {
+      fecha: string;
+      monto: number;
+      nota?: string | null;
+      conDineroPropio?: boolean;
+      categoria?: string | null;
+    }
+  ): Observable<AdelantoProveedorResumen> {
+    return this.http.put<AdelantoProveedorResumen>(`${this.base}/adelantos-proveedor/${id}`, body);
   }
 
   eliminarAdelantoProveedor(id: number): Observable<AdelantoProveedorResumen> {

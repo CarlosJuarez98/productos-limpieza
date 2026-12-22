@@ -1643,6 +1643,16 @@ tr.recibo-nuevo td.celda-producto .producto-nom {
   font-weight: 650;
 }
 
+.adelanto-edit-fila {
+  display: block;
+  padding: 0.55rem 0.35rem 0.75rem;
+  border-top: none;
+}
+
+.adelanto-lista .editando-fila {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
 .adelanto-lista {
   margin-top: 0.35rem;
 }
