@@ -27,7 +27,7 @@ function Bump-NgswPatch([string]$NgswPath) {
 Write-Host "== Deploy productos-limpieza (codigo) ==" -ForegroundColor Cyan
 Push-Location $Root
 Bump-NgswPatch (Join-Path $Root "frontend\ngsw-config.json")
-tar -cf $tar backend/src frontend/src frontend/ngsw-config.json docker-compose.cloud-atp.yml Dockerfile Caddyfile
+tar -cf $tar backend/pom.xml backend/src frontend/src frontend/ngsw-config.json docker-compose.cloud-atp.yml Dockerfile Caddyfile
 Pop-Location
 scp @SshOpts $tar "${VmHost}:~/productos-deploy.tar"
 
