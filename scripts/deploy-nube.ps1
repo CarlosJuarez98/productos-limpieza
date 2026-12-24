@@ -46,7 +46,7 @@ docker network connect taximetro_default productos-limpieza-caddy 2>/dev/null ||
 # Spring+ATP suele tardar ~60s; dejamos margen (~3 min).
 # Brace expansion bash (evitar subexpresiones $() — PowerShell las evalúa en el here-string).
 for i in {1..36}; do
-  if docker exec productos-limpieza-api wget -qO- http://127.0.0.1:8083/api/health 2>/dev/null | grep -q UP; then
+  if docker exec productos-limpieza-caddy wget -qO- -T 5 http://productos-limpieza-api:8083/api/health 2>/dev/null | grep -q UP; then
     echo HEALTH_OK
     exit 0
   fi
