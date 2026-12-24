@@ -957,6 +957,10 @@
               }
             </span>
             <span class="cab-sep">·</span>
+            @if (p.estado === 'CERRADO') {
+              <span class="cab-pagado">se pagó ${{ p.totalPagado | number: '1.2-2' }}</span>
+              <span class="cab-sep">·</span>
+            }
             @if (saldoDe(p) > 0.009) {
               <span class="deuda-tag">debe ${{ saldoDe(p) | number: '1.2-2' }}</span>
               @if (p.fechaLimitePago) {
@@ -1906,7 +1910,7 @@
         @for (p of pedidosCerrados; track p.id) {
           <li class="pedido-card cerrado">
             <button type="button" class="pedido-cab" (click)="togglePedido(p.id)">
-              <span>#{{ numPedido(p) }} · {{ p.fecha | fechaDmY }} · cerrado</span>
+              <span>#{{ numPedido(p) }} · {{ p.fecha | fechaDmY }} · cerrado · se pagó ${{ p.totalPagado | number: '1.2-2' }}</span>
               <span class="muted">{{ pedidoExpandidoId === p.id ? '▾' : '▸' }}</span>
             </button>
             @if (pedidoExpandidoId === p.id) {
