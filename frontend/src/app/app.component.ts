@@ -18,6 +18,7 @@ import { AuthService } from './auth.service';
 import { OfflineService } from './offline.service';
 import { ApiService } from './api.service';
 import { capturaTieneFocoEnCampo } from './paginacion.util';
+import { esMovilTactil } from './captura-focus.util';
 import { AppUpdateService } from './app-update.service';
 
 type NavIcon =
@@ -123,6 +124,8 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   private authSub?: Subscription;
   private offlineSubs: Subscription[] = [];
   private lastRenew = 0;
+  /** Campo con foco al ocultarse la app (movil), para devolverlo al volver. */
+  private campoAlSalir: HTMLElement | null = null;
   /** Renueva en servidor como máximo cada 25 s si hay movimiento. */
   private readonly renewMs = 25_000;
   private pullRaf = 0;
@@ -132,11 +135,18 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   private onActividad = (): void => this.renovarSiHayActividad();
   private onVisibility = (): void => {
     if (document.visibilityState === 'hidden') {
+      // En computadora el navegador conserva el cursor solo; no tocarlo.
+      if (!esMovilTactil()) return;
       // Teclado abierto sin “Ir”: al salir/volver no deje sticky encima del menú.
+      const activo = document.activeElement;
+      this.campoAlSalir = activo instanceof HTMLElement && activo !== document.body ? activo : null;
       this.zone.run(() => this.blurCampoActivo());
       return;
     }
     if (document.visibilityState === 'visible') {
+      // Regresa el cursor al campo donde se estaba capturando.
+      if (this.campoAlSalir?.isConnected) this.campoAlSalir.focus({ preventScroll: true });
+      this.campoAlSalir = null;
       this.lastRenew = 0;
       this.renovarSiHayActividad();
     }
