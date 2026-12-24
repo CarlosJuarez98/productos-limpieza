@@ -3,8 +3,8 @@ chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 
-if not defined JAVA_HOME if exist "C:\Program Files\Microsoft\jdk-17.0.21.102-hotspot\bin\java.exe" (
-  set "JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.21.102-hotspot"
+for /d %%D in ("%LOCALAPPDATA%\jdks\jdk-25*") do (
+  if exist "%%~D\bin\java.exe" set "JAVA_HOME=%%~D"
 )
 if defined JAVA_HOME set "PATH=%JAVA_HOME%\bin;%PATH%"
 

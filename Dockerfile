@@ -6,7 +6,12 @@ RUN npm ci
 COPY frontend/ ./
 RUN npx ng build --configuration=production
 
-FROM maven:3.9.9-eclipse-temurin-17 AS build
+FROM maven:3.9.9-eclipse-temurin-21 AS maven
+
+FROM eclipse-temurin:25-jdk AS build
+COPY --from=maven /usr/share/maven /usr/share/maven
+ENV MAVEN_HOME=/usr/share/maven
+ENV PATH="${MAVEN_HOME}/bin:${PATH}"
 WORKDIR /build
 COPY backend/pom.xml backend/pom.xml
 COPY backend/src backend/src
@@ -15,7 +20,7 @@ WORKDIR /build/backend
 RUN mvn -q -DskipTests package \
  && cp target/productos-limpieza-1.0.0.jar /build/app.jar
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /build/app.jar app.jar
 EXPOSE 8083
