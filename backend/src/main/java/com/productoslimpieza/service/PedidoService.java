@@ -431,12 +431,6 @@ public class PedidoService {
     return nz(parte).divide(p, 8, RoundingMode.HALF_UP);
   }
 
-  private static BigDecimal ratioInsumo(RecetaDto r) {
-    BigDecimal p = nz(r.cantidadProducto());
-    if (p.compareTo(BigDecimal.ZERO) <= 0) return BigDecimal.ZERO;
-    return nz(r.cantidadInsumo()).divide(p, 8, RoundingMode.HALF_UP);
-  }
-
   private static String strip(BigDecimal v) {
     return nz(v).stripTrailingZeros().toPlainString();
   }

@@ -120,7 +120,7 @@ public class AuthController {
         && auth.isAuthenticated()
         && auth.getPrincipal() != null
         && !"anonymousUser".equals(auth.getPrincipal());
-    if (!loggedIn) {
+    if (auth == null || !loggedIn) {
       return Map.of("authenticated", false);
     }
     long remainingMs = remainingMs(request.getSession(false));

@@ -169,7 +169,6 @@ public class AdminDataSeedRunner implements ApplicationRunner {
     return null;
   }
 
-  @SuppressWarnings("unchecked")
   private void importAll(Map<String, Object> tables) {
     Map<Long, Producto> productos = new HashMap<>();
     Map<Long, Persona> personas = new HashMap<>();
@@ -375,7 +374,7 @@ public class AdminDataSeedRunner implements ApplicationRunner {
     Object meta = tables.get(name);
     if (!(meta instanceof Map<?, ?> m)) return List.of();
     Object rows = m.get("rows");
-    if (!(rows instanceof List<?> list)) return List.of();
+    if (!(rows instanceof List<?>)) return List.of();
     return (List<Map<String, Object>>) rows;
   }
 
