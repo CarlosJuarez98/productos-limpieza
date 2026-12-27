@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { CapturaDraftService } from '../../captura-draft.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../api.service';
@@ -18,6 +19,7 @@ type TipoCuenta = 'TARJETA' | 'CUENTA' | 'CLABE' | 'OTRO';
   styleUrl: './cuentas-deposito.component.scss',
 })
 export class CuentasDepositoComponent implements OnInit {
+  private readonly drafts = inject(CapturaDraftService);
   error = '';
   ok = '';
   cargando = false;
@@ -40,7 +42,18 @@ export class CuentasDepositoComponent implements OnInit {
     private confirmDlg: ConfirmDialogService
   ) {}
 
+  /** Conserva lo capturado al cambiar de menú. */
+  ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'cuentas',
+      this,
+      ['editandoId', 'form'],
+      this.guardando
+    );
+  }
+
   ngOnInit(): void {
+    this.drafts.restaurarCampos('cuentas', this);
     this.cargar();
   }
 

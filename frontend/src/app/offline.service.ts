@@ -408,6 +408,8 @@ export class OfflineService {
     if (u.includes('/inventario')) return m === 'DELETE' ? 'Eliminar producto' : 'Producto';
     if (u.includes('/recetas')) return 'Receta';
     if (u.includes('/precios')) return 'Precio';
+    if (u.includes('/promociones')) return 'Promoción';
+    if (u.includes('/permisos')) return 'Permisos de menú';
     if (u.includes('/pedidos')) return 'Pedido / surtir';
     if (u.includes('/domicilios')) return m === 'DELETE' ? 'Eliminar domicilio' : 'Domicilio';
     if (u.includes('/publicidad/galeria')) return m === 'DELETE' ? 'Eliminar publicidad' : 'Publicidad';

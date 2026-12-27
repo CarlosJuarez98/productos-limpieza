@@ -1,5 +1,6 @@
+import { CapturaDraftService } from '../../captura-draft.service';
 import { DineroDirective } from '../../dinero.directive';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../api.service';
@@ -9,7 +10,6 @@ import { InversionItem, InversionResumen } from '../../modelos';
 import { PaginacionEstado } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
 import { ClearableDirective } from '../../clearable.directive';
-import { SoloNumerosDirective } from '../../solo-numeros.directive';
 
 @Component({
   selector: 'app-inversion',
@@ -19,12 +19,13 @@ import { SoloNumerosDirective } from '../../solo-numeros.directive';
     FormsModule,
     PaginadorComponent,
     ClearableDirective,
-    SoloNumerosDirective, DineroDirective, PageAlertsComponent,
+    DineroDirective, PageAlertsComponent,
   ],
   templateUrl: './inversion.component.html',
   styleUrl: './inversion.component.scss',
 })
 export class InversionComponent implements OnInit {
+  private readonly drafts = inject(CapturaDraftService);
   data: InversionResumen | null = null;
   productos: InversionItem[] = [];
   infraestructura: InversionItem[] = [];
@@ -48,7 +49,17 @@ export class InversionComponent implements OnInit {
     private confirmDlg: ConfirmDialogService
   ) {}
 
+  /** Conserva lo capturado al cambiar de menú. */
+  ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'inversion',
+      this,
+      ['editando', 'form', 'infraAbierto']
+    );
+  }
+
   ngOnInit(): void {
+    this.drafts.restaurarCampos('inversion', this);
     this.cargar();
   }
 

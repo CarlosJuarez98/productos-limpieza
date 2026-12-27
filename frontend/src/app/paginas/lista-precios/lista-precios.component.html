@@ -65,7 +65,12 @@
         @for (i of pag.paginaItems; track i.id) {
           <tr>
             <td>{{ i.nombre }}</td>
-            <td class="money menudeo">${{ i.precioVentaHoy | number: '1.2-2' }}</td>
+            <td class="money menudeo">
+              ${{ menudeo(i) | number: '1.2-2' }}
+              @if (promoHoy(i) != null) {
+                <small>promo</small>
+              }
+            </td>
             @if (cols.mayoreo5) {
               <td class="money">${{ i.precioMayoreo5 | number: '1.2-2' }}</td>
             }
@@ -98,7 +103,10 @@
         </div>
         <p class="item-motivo">{{ i.nombre }}</p>
         <div class="item-fila">
-          <strong class="money menudeo">${{ i.precioVentaHoy | number: '1.2-2' }}</strong>
+          <strong class="money menudeo">${{ menudeo(i) | number: '1.2-2' }}</strong>
+          @if (promoHoy(i) != null) {
+            <small>promo</small>
+          }
         </div>
       </li>
     } @empty {

@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { CapturaDraftService } from '../../captura-draft.service';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../api.service';
@@ -35,6 +36,7 @@ type FotoGaleria = {
   styleUrl: './publicidad.component.scss',
 })
 export class PublicidadComponent implements OnInit, OnDestroy {
+  private readonly drafts = inject(CapturaDraftService);
   error = '';
   ok = '';
   cargando = false;
@@ -57,6 +59,8 @@ export class PublicidadComponent implements OnInit, OnDestroy {
   /** ids seleccionados para el texto */
   seleccion = new Set<number>();
   texto = '';
+  /** Mensaje que ya estaba (quizá retocado a mano) antes de recargar productos. */
+  private textoPrevio = '';
 
   constructor(
     private api: ApiService,
@@ -65,11 +69,18 @@ export class PublicidadComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.drafts.restaurarCampos('publicidad', this);
+    this.textoPrevio = this.texto;
     this.cargarGaleria();
     this.cargar();
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'publicidad',
+      this,
+      ['filtro', 'seleccion', 'fotoId', 'nuevoTitulo', 'nuevoDesc', 'texto']
+    );
     this.limpiarGaleriaBlobs();
   }
 
@@ -241,6 +252,8 @@ export class PublicidadComponent implements OnInit, OnDestroy {
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
         this.cargando = false;
         this.regenerarTexto();
+        if (this.textoPrevio) this.texto = this.textoPrevio;
+        this.textoPrevio = '';
       },
       error: () => {
         this.cargando = false;

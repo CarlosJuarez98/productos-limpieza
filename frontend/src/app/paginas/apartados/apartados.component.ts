@@ -1,5 +1,6 @@
+import { CapturaDraftService } from '../../captura-draft.service';
 import { DineroDirective } from '../../dinero.directive';
-import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, QueryList, ViewChildren } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, QueryList, ViewChildren, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -18,7 +19,6 @@ import { FechaDiaComponent } from '../../fecha-dia.component';
 import { PaginacionEstado } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
 import { ClearableDirective } from '../../clearable.directive';
-import { SoloNumerosDirective } from '../../solo-numeros.directive';
 import { formatDineroModelo, parseDinero } from '../../dinero.util';
 import { enfocarInput, inputsVisiblesDe, navegarCampos, programarEnfoque } from '../../captura-focus.util';
 
@@ -43,12 +43,13 @@ interface GastoForm {
     FechaDiaComponent,
     PaginadorComponent,
     ClearableDirective,
-    SoloNumerosDirective, DineroDirective, PageAlertsComponent,
+    DineroDirective, PageAlertsComponent,
   ],
   templateUrl: './apartados.component.html',
   styleUrl: './apartados.component.scss',
 })
 export class ApartadosComponent implements OnInit {
+  private readonly drafts = inject(CapturaDraftService);
   @ViewChildren('montoApartar') montoApartarInputs!: QueryList<ElementRef<HTMLInputElement>>;
   @ViewChildren('gastoCampo') gastoCampos!: QueryList<ElementRef<HTMLInputElement>>;
 
@@ -102,7 +103,19 @@ export class ApartadosComponent implements OnInit {
     private cdr: ChangeDetectorRef
   ) {}
 
+  /** Conserva lo capturado al cambiar de menú. */
+  ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'apartados',
+      this,
+      ['formIngreso', 'fechaGasto', 'gastos', 'montos', 'formInd', 'nuevoRubroNombre', 'nuevoRubroLiquidaCaja', 'editandoRubroId', 'editandoRubroNombre', 'editandoRubroLiquidaCaja', 'adminRubrosAbierto', 'editandoId', 'formEdit'],
+      this.guardandoEdit
+    );
+  }
+
   ngOnInit(): void {
+    this.drafts.restaurarCampos('apartados', this);
+    this.nextGastoKey = Math.max(0, ...this.gastos.map((g) => g.key)) + 1;
     this.cargar();
   }
 

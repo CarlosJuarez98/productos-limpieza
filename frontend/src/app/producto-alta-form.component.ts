@@ -1,5 +1,6 @@
+import { CapturaDraftService } from './captura-draft.service';
 import { DineroDirective } from './dinero.directive';
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from './api.service';
@@ -31,6 +32,7 @@ type TipoBaston = 'NA' | 'FALTA' | 'TRAE';
   styleUrl: './producto-alta-form.component.scss',
 })
 export class ProductoAltaFormComponent implements OnInit {
+  private readonly drafts = inject(CapturaDraftService);
   /** Prefijo único para names de inputs (varios formularios en la misma página). */
   @Input() namePrefix = 'alta';
   @Input() submitLabel = 'Agregar producto nuevo';
@@ -56,7 +58,20 @@ export class ProductoAltaFormComponent implements OnInit {
 
   constructor(private api: ApiService) {}
 
+  /** Conserva lo capturado al cambiar de menú. */
+  ngOnDestroy(): void {
+    this.drafts.guardarCampos('alta-' + this.namePrefix, this, ['form', 'tipoBaston'], this.guardando);
+  }
+
+  /** Cancelar descarta lo capturado. */
+  cancelar(): void {
+    this.form = this.vacio();
+    this.tipoBaston = 'NA';
+    this.cancelado.emit();
+  }
+
   ngOnInit(): void {
+    this.drafts.restaurarCampos('alta-' + this.namePrefix, this);
     if (this.nombreInicial?.trim()) {
       this.form.nombre = this.nombreInicial.trim();
     }

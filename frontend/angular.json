@@ -20,6 +20,7 @@
             "outputPath": "dist/frontend",
             "index": "src/index.html",
             "browser": "src/main.ts",
+            "allowedCommonJsDependencies": ["exceljs"],
             "polyfills": [
               "zone.js"
             ],
@@ -46,7 +47,7 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "24kB",
+                  "maximumWarning": "40kB",
                   "maximumError": "48kB"
                 }
               ],

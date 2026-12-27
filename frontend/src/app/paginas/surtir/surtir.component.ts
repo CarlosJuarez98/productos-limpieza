@@ -266,6 +266,7 @@ export class SurtirComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.aplicarModoPeriodo();
     this.restaurarBorradorSugerido();
+    this.drafts.restaurarCampos('surtir-extra', this);
     this.cargarPedidos();
     this.cargarSaldoProductos();
     this.cargarPrestamosAdmin();
@@ -307,6 +308,18 @@ export class SurtirComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'surtir-pedido',
+      this,
+      ['pedidoExpandidoId', 'pagadoAhora', 'altaPedidoProductoId', 'altaPedidoCantidad', 'altaPedidoNuevo', 'altaPedidoNuevoNombre', 'altaPedidoNuevoVendePor', 'altaPedidoNuevoDepto', 'abonoOrigen', 'abonoPartes', 'editandoAbonoId', 'editAbono'],
+      this.registrando || this.guardandoAbono
+    );
+    this.drafts.guardarCampos(
+      'surtir-extra',
+      this,
+      ['altaProductoId', 'altaCantidad', 'altaNuevoProducto', 'altaNuevoNombre', 'altaNuevoVendePor', 'altaNuevoDepto', 'adelantoNuevo', 'adelantoOrigen', 'adelantoPartes', 'editandoAdelantoId', 'editAdelanto', 'devolucionAdmin'],
+      this.guardandoAdelanto || this.guardandoEditAdelanto || this.guardandoDevolucion
+    );
     this.persistirBorrador();
     if (this.draftTimer != null) clearTimeout(this.draftTimer);
     if (this.fechaLimiteTimer != null) clearTimeout(this.fechaLimiteTimer);
@@ -3218,6 +3231,8 @@ export class SurtirComponent implements OnInit, OnDestroy {
     const snap =
       draft.recibosPorPedido?.[String(p.id)] || draft.recibos || [];
     this.aplicarRecibosSnap(snap);
+    const capturado = this.drafts.load<{ pedidoExpandidoId: number }>('surtir-pedido');
+    if (capturado?.pedidoExpandidoId === p.id) this.drafts.restaurarCampos('surtir-pedido', this);
     if (draft.fechaLimitePago) this.fechaLimitePago = draft.fechaLimitePago;
     if (draft.abonoNuevo) {
       this.abonoNuevo = {

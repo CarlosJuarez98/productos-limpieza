@@ -1,10 +1,10 @@
+import { CapturaDraftService } from '../../captura-draft.service';
 import {
   ChangeDetectorRef,
   Component,
   HostListener,
   OnDestroy,
-  OnInit,
-} from '@angular/core';
+  OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -75,6 +75,7 @@ const INICIO_HISTORICO = '2025-10-29';
   styleUrl: './uso-casa.component.scss',
 })
 export class UsoCasaComponent implements OnInit, OnDestroy {
+  private readonly drafts = inject(CapturaDraftService);
   movimientos: Venta[] = [];
   movimientosDelPeriodo: Venta[] = [];
   pagHist = new PaginacionEstado<Venta>();
@@ -117,11 +118,18 @@ export class UsoCasaComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.drafts.restaurarCampos('uso-casa', this);
     this.cargar();
     this.pullSub = this.pullRefresh.refresh$.subscribe(() => this.cargar());
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'uso-casa',
+      this,
+      ['periodoId', 'editandoId', 'formEdit'],
+      this.guardandoEdit
+    );
     this.pullSub?.unsubscribe();
   }
 

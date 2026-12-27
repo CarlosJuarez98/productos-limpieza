@@ -1,4 +1,5 @@
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import { CapturaDraftService } from '../../captura-draft.service';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -26,6 +27,7 @@ import { PullRefreshService } from '../../pull-refresh.service';
   },
 })
 export class ArmarComponent implements OnInit, OnDestroy {
+  private readonly drafts = inject(CapturaDraftService);
   /** true = panel dentro de Entradas (sin título de página). */
   @Input() embebido = false;
   /** Inventario actualizado (para que Entradas muestre Falta armar / Trae bastón al instante). */
@@ -48,11 +50,17 @@ export class ArmarComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.drafts.restaurarCampos('armar', this);
     this.cargar();
     this.pullSub = this.pullRefresh.refresh$.subscribe(() => this.cargar());
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'armar',
+      this,
+      ['agregarId', 'cantidades']
+    );
     this.pullSub?.unsubscribe();
   }
 

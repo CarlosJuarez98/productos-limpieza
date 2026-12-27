@@ -1,0 +1,27 @@
+<app-page-alerts [(ok)]="ok" [(error)]="error" />
+<h2 class="page-title">Usuarios y menús</h2>
+
+@for (u of usuarios; track u.username) {
+  <section class="panel">
+    <h3 class="panel-titulo">{{ nombre(u.username) }}</h3>
+    <p class="muted ayuda">Marca los menús que puede ver.</p>
+    <div class="menus">
+      @for (m of menus; track m.path) {
+        <label>
+          <input
+            type="checkbox"
+            [ngModel]="ve(u, m.path)"
+            (ngModelChange)="cambiar(u, m.path, $event)"
+            [name]="u.username + m.path"
+          />
+          {{ m.label }}
+        </label>
+      }
+    </div>
+    <div class="pie">
+      <button type="button" (click)="guardar(u)" [disabled]="guardando === u.username">
+        {{ guardando === u.username ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </section>
+}

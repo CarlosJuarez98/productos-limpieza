@@ -95,12 +95,18 @@ export class CajaComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.drafts.restaurarCampos('caja-mov', this);
     this.restaurarCalculadora();
     this.cargar();
     this.pullSub = this.pullRefresh.refresh$.subscribe(() => this.cargar());
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'caja-mov',
+      this,
+      ['mov', 'editandoMovId', 'fondoQueDejas']
+    );
     this.pullSub?.unsubscribe();
     if (this.calcDraftTimer != null) clearTimeout(this.calcDraftTimer);
     this.guardarDraftCalculadora();

@@ -221,6 +221,7 @@ export class EntradasComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.restaurarBorrador();
+    this.drafts.restaurarCampos('entradas-extra', this);
     this.alinearLineasViewport();
     this.cargar();
     this.pullSub = this.pullRefresh.refresh$.subscribe(() => this.cargar());
@@ -228,6 +229,12 @@ export class EntradasComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'entradas-extra',
+      this,
+      ['editandoEntradaId', 'formEdit', 'editandoPrepId', 'prep', 'prepVista', 'prepAbierta', 'recetasAbierta', 'editandoRecetaId', 'formReceta', 'altaProductoPara', 'altaInsumoIndex'],
+      this.guardandoEdit || this.guardandoRecetas
+    );
     this.tecladoCleanup?.();
     this.tecladoCleanup = undefined;
     if (this.tecladoUiTimer != null) {
