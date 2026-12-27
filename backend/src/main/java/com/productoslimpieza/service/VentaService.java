@@ -44,6 +44,8 @@ public class VentaService {
   private final CajaConfigRepository cajaConfigRepo;
   private final InventarioService inventarioService;
   private final AjusteInventarioRepository ajusteRepo;
+  /** Precio de promocion segun la fecha de la venta. */
+  private final PromocionService promocionService;
 
   public VentaService(
       VentaRepository ventaRepo,
@@ -52,7 +54,8 @@ public class VentaService {
       PrecioService precioService,
       CajaConfigRepository cajaConfigRepo,
       InventarioService inventarioService,
-      AjusteInventarioRepository ajusteRepo) {
+      AjusteInventarioRepository ajusteRepo,
+      PromocionService promocionService) {
     this.ventaRepo = ventaRepo;
     this.productoRepo = productoRepo;
     this.pedidoDomicilioRepo = pedidoDomicilioRepo;
@@ -60,6 +63,7 @@ public class VentaService {
     this.cajaConfigRepo = cajaConfigRepo;
     this.inventarioService = inventarioService;
     this.ajusteRepo = ajusteRepo;
+    this.promocionService = promocionService;
   }
 
   @Transactional
@@ -426,7 +430,7 @@ public class VentaService {
       if (producto == null) {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Producto requerido en mayoreo");
       }
-      BigDecimal unitario = precioUnitarioMayoreo(producto, cantidad, preciosCache);
+      BigDecimal unitario = precioUnitarioMayoreo(producto, cantidad, fecha, preciosCache);
       if (unitario.compareTo(BigDecimal.ZERO) <= 0) {
         throw new ResponseStatusException(
             HttpStatus.BAD_REQUEST, "Sin precio de mayoreo; indica el total cobrado");
@@ -441,7 +445,10 @@ public class VentaService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Producto requerido para este tipo de venta");
     }
     if (tipo == TipoVenta.LITROS || tipo == TipoVenta.PIEZA) {
-      BigDecimal precio = precioVigenteCache(producto, fecha, preciosCache);
+      BigDecimal precio =
+          promocionService
+              .precioPromo(producto, fecha)
+              .orElseGet(() -> precioVigenteCache(producto, fecha, preciosCache));
       return pesoCobroCliente(cantidad.multiply(precio));
     }
     if (totalManual != null && totalManual.compareTo(BigDecimal.ZERO) > 0) {
@@ -451,8 +458,21 @@ public class VentaService {
     return pesoCobroCliente(cantidad.multiply(precio));
   }
 
+  /**
+   * Precio unitario de mayoreo por cantidad; sin tramo aplica el menudeo o la promocion del dia
+   * de la venta.
+   *
+   * @param producto producto vendido
+   * @param cantidad cantidad vendida
+   * @param fecha fecha de la venta
+   * @param preciosCache precios ya consultados en el lote
+   * @return precio unitario
+   */
   private BigDecimal precioUnitarioMayoreo(
-      Producto producto, BigDecimal cantidad, Map<Long, BigDecimal> preciosCache) {
+      Producto producto,
+      BigDecimal cantidad,
+      LocalDate fecha,
+      Map<Long, BigDecimal> preciosCache) {
     BigDecimal cant = cantidad != null ? cantidad : BigDecimal.ZERO;
     if (cant.compareTo(new BigDecimal("10")) >= 0 && producto.getPrecioMayoreo10() != null) {
       return pesoCobroCliente(producto.getPrecioMayoreo10());
@@ -460,7 +480,9 @@ public class VentaService {
     if (cant.compareTo(new BigDecimal("5")) >= 0 && producto.getPrecioMayoreo5() != null) {
       return pesoCobroCliente(producto.getPrecioMayoreo5());
     }
-    return precioVigenteCache(producto, LocalDate.now(ZONA), preciosCache);
+    return promocionService
+        .precioPromo(producto, fecha)
+        .orElseGet(() -> precioVigenteCache(producto, LocalDate.now(ZONA), preciosCache));
   }
 
   /**

@@ -21,27 +21,8 @@ import { capturaTieneFocoEnCampo } from './paginacion.util';
 import { esMovilTactil } from './captura-focus.util';
 import { AppUpdateService } from './app-update.service';
 
-type NavIcon =
-  | 'ventas'
-  | 'domicilio'
-  | 'publicidad'
-  | 'mensaje'
-  | 'inventario'
-  | 'entradas'
-  | 'surtir'
-  | 'armar'
-  | 'traspasos'
-  | 'caja'
-  | 'cuentas'
-  | 'apartados'
-  | 'inversion'
-  | 'precios'
-  | 'calcular'
-  | 'uso-casa'
-  | 'lista'
-  | 'menu';
-
-type NavLink = { path: string; label: string; short?: string; icon: NavIcon };
+import { BOTTOM_LINKS, LINKS, MORE_ONLY_LINKS, NavLink } from './menu-links';
+import { PermisosService } from './permisos.service';
 
 @Component({
   selector: 'app-root',
@@ -64,37 +45,9 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   @ViewChild('mainScroll') mainRef!: ElementRef<HTMLElement>;
   @ViewChild('topNav') topNavRef?: ElementRef<HTMLElement>;
 
-  /** Escritorio: secciones frecuentes (el resto va en Más). */
-  readonly links: NavLink[] = [
-    { path: '/ventas', label: 'Ventas', icon: 'ventas' },
-    { path: '/domicilio', label: 'Domicilio', icon: 'domicilio' },
-    { path: '/inventario', label: 'Inventario', icon: 'inventario' },
-    { path: '/calcular-precios', label: 'Calcular precios', short: 'Calcular', icon: 'calcular' },
-    { path: '/entradas', label: 'Entrada de proveedor', short: 'Entradas', icon: 'entradas' },
-    { path: '/surtir', label: 'Surtir', icon: 'surtir' },
-    { path: '/traspasos', label: 'Traspasos', icon: 'traspasos' },
-    { path: '/caja', label: 'Caja', icon: 'caja' },
-    { path: '/cuentas-deposito', label: 'Cuentas depósito', short: 'Cuentas', icon: 'cuentas' },
-    { path: '/apartados', label: 'Apartados', icon: 'apartados' },
-    { path: '/inversion', label: 'Inversión', icon: 'inversion' },
-    { path: '/precios', label: 'Histórico precios', short: 'Precios', icon: 'precios' },
-    { path: '/uso-casa', label: 'Uso en casa', short: 'Uso casa', icon: 'uso-casa' },
-  ];
-
-  /** Móvil: barra inferior (atajos); mismo orden relativo que en escritorio. */
-  readonly bottomLinks: NavLink[] = [
-    { path: '/ventas', label: 'Ventas', icon: 'ventas' },
-    { path: '/domicilio', label: 'Domicilio', icon: 'domicilio' },
-    { path: '/inventario', label: 'Inventario', icon: 'inventario' },
-    { path: '/caja', label: 'Caja', icon: 'caja' },
-  ];
-
-  /** Solo aparecen en Más (escritorio). */
-  readonly moreOnlyLinks: NavLink[] = [
-    { path: '/lista-precios', label: 'Lista precios', icon: 'lista' },
-    { path: '/mensaje-producto', label: 'Mensaje de producto', short: 'Mensaje', icon: 'mensaje' },
-    { path: '/publicidad', label: 'Publicidad', icon: 'publicidad' },
-  ];
+  readonly links = LINKS;
+  readonly bottomLinks = BOTTOM_LINKS;
+  readonly moreOnlyLinks = MORE_ONLY_LINKS;
 
   masAbierto = false;
   esLogin = false;
@@ -183,9 +136,14 @@ export class AppComponent implements AfterViewInit, OnDestroy {
    */
   get masLinksVista(): NavLink[] {
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
-      return [...this.links, ...this.moreOnlyLinks];
+      return this.visibles([...this.links, ...this.moreOnlyLinks]);
     }
-    return this.moreOnlyLinks;
+    return this.visibles(this.moreOnlyLinks);
+  }
+
+  /** Quita los menús que el administrador ocultó a este usuario. */
+  visibles(lista: NavLink[]): NavLink[] {
+    return lista.filter((l) => this.permisos.permitido(l.path));
   }
 
   private irALogin(): void {
@@ -196,6 +154,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   }
 
   constructor(
+    private permisos: PermisosService,
     private router: Router,
     private pullRefresh: PullRefreshService,
     private auth: AuthService,
@@ -233,6 +192,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
         // el formulario + barra Ventas/Domicilio a la vez. La URL manda.
         this.actualizarEsLogin(this.router.url);
         void this.offline.warmMemCache();
+        this.permisos.obtener().subscribe();
         // Offline: no prefetch ni flush; todo sale de cache local al instante.
         if (this.offline.online) {
           this.prefetchParaOffline();
@@ -303,6 +263,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       () => this.api.ajustesInventario().subscribe(ignore),
       () => this.api.inversion().subscribe(ignore),
       () => this.api.precios().subscribe(ignore),
+      () => this.api.promociones().subscribe(ignore),
       () => this.api.margenes().subscribe(ignore),
       () => this.api.publicidadGaleria().subscribe(ignore),
     ];

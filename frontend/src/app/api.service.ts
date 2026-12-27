@@ -18,6 +18,7 @@ import {
   MovimientoCaja,
   Persona,
   PrecioHistorico,
+  Promocion,
   Produccion,
   Receta,
   RecetaSugerida,
@@ -228,6 +229,22 @@ export class ApiService {
 
   eliminarPrecio(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/precios/${id}`);
+  }
+
+  promociones(): Observable<Promocion[]> {
+    return this.http.get<Promocion[]>(`${this.base}/promociones`);
+  }
+
+  crearPromocion(body: unknown): Observable<Promocion> {
+    return this.http.post<Promocion>(`${this.base}/promociones`, body);
+  }
+
+  actualizarPromocion(id: number, body: unknown): Observable<Promocion> {
+    return this.http.put<Promocion>(`${this.base}/promociones/${id}`, body);
+  }
+
+  eliminarPromocion(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/promociones/${id}`);
   }
 
   caja(): Observable<CajaResumen> {

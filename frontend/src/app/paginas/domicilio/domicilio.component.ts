@@ -1,3 +1,4 @@
+import { CapturaDraftService } from '../../captura-draft.service';
 import { DineroDirective } from '../../dinero.directive';
 import {
   ChangeDetectorRef,
@@ -6,8 +7,7 @@ import {
   OnDestroy,
   OnInit,
   QueryList,
-  ViewChildren,
-} from '@angular/core';
+  ViewChildren, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -42,6 +42,7 @@ import {
   ModoVenta,
   MODOS_VENTA,
   PedidoDomicilio,
+  Promocion,
   TipoVenta,
 } from '../../modelos';
 
@@ -57,6 +58,7 @@ const INICIO_HISTORICO = '2000-01-01';
 import { alinearLineasCaptura, capturaEsMovil, capturaLineasVacias, capturaBreakpointCambio, capturaTieneFocoEnCampo } from '../../paginacion.util';
 import { ProductoAutocompleteComponent } from '../../producto-autocomplete.component';
 import { compartirTicketWhatsApp } from '../../ticket-whatsapp.util';
+import { precioPromo } from '../../promocion.util';
 
 interface LineaDom {
   key: number;
@@ -85,9 +87,11 @@ interface LineaDom {
   styleUrl: './domicilio.component.scss',
 })
 export class DomicilioComponent implements OnInit, OnDestroy {
+  private readonly drafts = inject(CapturaDraftService);
   @ViewChildren(ProductoAutocompleteComponent) prodAutos!: QueryList<ProductoAutocompleteComponent>;
 
   productos: InventarioItem[] = [];
+  promociones: Promocion[] = [];
   pendientes: PedidoDomicilio[] = [];
   /** Todos los pedidos (para filtrar por corte). */
   todosPedidos: PedidoDomicilio[] = [];
@@ -143,6 +147,8 @@ export class DomicilioComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.resetLineas();
+    this.drafts.restaurarCampos('domicilio', this);
+    this.nextKey = Math.max(0, ...this.lineas.map((l) => l.key)) + 1;
     this.alinearLineasViewport();
     this.cargar();
     this.tecladoCleanup = observarTecladoCaptura(() => this.actualizarStickyTeclado(true));
@@ -254,6 +260,12 @@ export class DomicilioComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'domicilio',
+      this,
+      ['fecha', 'cliente', 'lineas', 'lineaModoKey', 'editandoId', 'periodoId'],
+      this.guardando
+    );
     this.tecladoCleanup?.();
     this.tecladoCleanup = undefined;
     if (this.tecladoUiTimer != null) {
@@ -389,8 +401,10 @@ export class DomicilioComponent implements OnInit, OnDestroy {
       todos: this.api.domicilios(),
       caja: this.api.caja(),
       recetas: this.api.recetas().pipe(catchError(() => of([]))),
+      promos: this.api.promociones().pipe(catchError(() => of([]))),
     }).subscribe({
-      next: ({ inv, todos, caja, recetas }) => {
+      next: ({ inv, todos, caja, recetas, promos }) => {
+        this.promociones = promos || [];
         this.productos = inv;
         this.idsPreparables = new Set((recetas || []).map((r) => r.productoResultadoId));
         this.todosPedidos = todos || [];
@@ -569,16 +583,22 @@ export class DomicilioComponent implements OnInit, OnDestroy {
   }
 
   precioLista(l: LineaDom): number {
-    return Number(this.productoDe(l)?.precioVentaHoy) || 0;
+    return this.precioPromoDe(l) ?? (Number(this.productoDe(l)?.precioVentaHoy) || 0);
+  }
+
+  /** Precio de promoción según la fecha del pedido. */
+  precioPromoDe(l: LineaDom): number | null {
+    return precioPromo(this.promociones, l.productoId, this.fecha);
   }
 
   precioUnitarioMayoreo(l: LineaDom): number {
     const p = this.productoDe(l);
     if (!p) return 0;
     const cant = Number(l.cantidad) || 0;
-    if (cant >= 10) return Number(p.precioMayoreo10) || Number(p.precioVentaHoy) || 0;
-    if (cant >= 5) return Number(p.precioMayoreo5) || Number(p.precioVentaHoy) || 0;
-    return Number(p.precioVentaHoy) || 0;
+    const menudeo = this.precioLista(l);
+    if (cant >= 10) return Number(p.precioMayoreo10) || menudeo;
+    if (cant >= 5) return Number(p.precioMayoreo5) || menudeo;
+    return menudeo;
   }
 
   /** Cobro al cliente: solo enteros o .50 (13.10→13.50, 13.80→14). */

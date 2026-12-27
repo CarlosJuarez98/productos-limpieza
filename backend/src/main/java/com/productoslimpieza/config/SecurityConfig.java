@@ -81,11 +81,11 @@ public class SecurityConfig {
         .build();
     UserDetails mama = User.withUsername(mamaUser.trim().toLowerCase())
         .password(encoder.encode(mamaPlain))
-        .roles("ADMIN")
+        .roles("USER")
         .build();
     UserDetails eloisa = User.withUsername(eloisaUser.trim().toLowerCase())
         .password(encoder.encode(eloisaPlain))
-        .roles("ADMIN")
+        .roles("USER")
         .build();
     return new InMemoryUserDetailsManager(admin, mama, eloisa);
   }
@@ -128,6 +128,8 @@ public class SecurityConfig {
             .requestMatchers(HttpMethod.HEAD, "/api/publicidad/media/**").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/publicidad/categorias/archivo/**").permitAll()
             .requestMatchers(HttpMethod.HEAD, "/api/publicidad/categorias/archivo/**").permitAll()
+            // Solo el administrador cambia los menus de cada usuario.
+            .requestMatchers("/api/permisos/usuarios", "/api/permisos/usuarios/**").hasRole("ADMIN")
             .requestMatchers("/api/**").authenticated()
             .anyRequest().permitAll())
         .exceptionHandling(ex -> ex

@@ -10,7 +10,6 @@ import com.productoslimpieza.repo.PersonaRepository;
 import com.productoslimpieza.repo.ProductoRepository;
 import com.productoslimpieza.repo.TraspasoAbonoRepository;
 import com.productoslimpieza.repo.TraspasoRepository;
-import com.productoslimpieza.tenant.TenantContext;
 import com.productoslimpieza.web.dto.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;

@@ -883,17 +883,6 @@ public class PedidoRegistroService {
   }
 
   private void registrarPagoSiHay(
-      Long pedidoId, BigDecimal monto, LocalDate fecha, String nota, boolean conDineroPropio) {
-    registrarPagoSiHay(
-        pedidoId,
-        monto,
-        fecha,
-        nota,
-        conDineroPropio,
-        conDineroPropio ? null : CategoriaApartado.PRODUCTOS.name());
-  }
-
-  private void registrarPagoSiHay(
       Long pedidoId,
       BigDecimal monto,
       LocalDate fecha,

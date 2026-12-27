@@ -34,7 +34,7 @@ import { ConfirmDialogService } from '../../confirm-dialog.service';
 import { PageAlertsComponent } from '../../page-alerts.component';
 import { ClearableDirective } from '../../clearable.directive';
 import { SoloNumerosDirective } from '../../solo-numeros.directive';
-import { InventarioItem, MODOS_VENTA, ModoVenta, TipoVenta, Venta } from '../../modelos';
+import { InventarioItem, MODOS_VENTA, ModoVenta, TipoVenta, Venta, Promocion } from '../../modelos';
 import { ProductoAutocompleteComponent } from '../../producto-autocomplete.component';
 import { FechaDmYPipe, formatFechaDmY } from '../../fecha-dmy.pipe';
 import { FechaDiaComponent } from '../../fecha-dia.component';
@@ -44,6 +44,7 @@ import { PaginadorComponent } from '../../paginador.component';
 import { coincideBusqueda } from '../../buscar-texto.util';
 import { compartirTicketVenta } from '../../ticket-whatsapp.util';
 import { RouterLink } from '@angular/router';
+import { precioPromo } from '../../promocion.util';
 
 interface LineaVenta {
   key: number;
@@ -147,6 +148,7 @@ export class VentasComponent implements OnInit, OnDestroy {
   @ViewChild('listaHistorial') listaHistorial?: ElementRef<HTMLElement>;
   @ViewChildren(ProductoAutocompleteComponent) prodAutos!: QueryList<ProductoAutocompleteComponent>;
 
+  promociones: Promocion[] = [];
   editandoId: number | null = null;
   formEdit: FormEditVenta = this.formEditVacio();
   guardandoEdit = false;
@@ -189,6 +191,7 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.drafts.restaurarCampos('ventas-edicion', this);
     if (!this.restaurarBorrador()) this.resetLineas(capturaLineasVacias());
     this.alinearLineasViewport();
     this.cargar();
@@ -290,6 +293,12 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'ventas-edicion',
+      this,
+      ['editandoId', 'formEdit'],
+      this.guardandoEdit
+    );
     this.tecladoCleanup?.();
     this.tecladoCleanup = undefined;
     if (this.tecladoUiTimer != null) {
@@ -792,7 +801,13 @@ export class VentasComponent implements OnInit, OnDestroy {
       return 0;
     }
     const p = this.productoDe(l);
-    return p ? Number(p.precioVentaHoy) || 0 : 0;
+    return p ? this.precioPromoDe(l) ?? (Number(p.precioVentaHoy) || 0) : 0;
+  }
+
+  /** Precio de promoción según la fecha de la venta (captura o edición). */
+  precioPromoDe(l: LineaVenta): number | null {
+    const fecha = l.key === 0 ? this.formEdit.fecha : this.fecha;
+    return precioPromo(this.promociones, l.productoId, fecha);
   }
 
   precioCompraDe(l: LineaVenta): number {
@@ -874,9 +889,10 @@ export class VentasComponent implements OnInit, OnDestroy {
     const p = this.productoDe(l);
     if (!p) return 0;
     const cant = Number(l.cantidad) || 0;
-    if (cant >= 10) return Number(p.precioMayoreo10) || Number(p.precioVentaHoy) || 0;
-    if (cant >= 5) return Number(p.precioMayoreo5) || Number(p.precioVentaHoy) || 0;
-    return Number(p.precioVentaHoy) || 0;
+    const menudeo = this.precioPromoDe(l) ?? (Number(p.precioVentaHoy) || 0);
+    if (cant >= 10) return Number(p.precioMayoreo10) || menudeo;
+    if (cant >= 5) return Number(p.precioMayoreo5) || menudeo;
+    return menudeo;
   }
 
   private fmtMoney(n: number): string {
@@ -1052,6 +1068,11 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   cargar(): void {
+    this.api.promociones().subscribe({
+      next: (p) => (this.promociones = p || []),
+      // Sin promociones se muestra el precio normal; el servidor recalcula al guardar.
+      error: () => (this.promociones = []),
+    });
     this.api.ventas().subscribe({
       next: (v) => {
         this.ventas = v;

@@ -125,7 +125,7 @@
       <button type="submit" [disabled]="!completa || guardando">
         {{ guardando ? '…' : submitLabel }}
       </button>
-      <button type="button" class="secondary" (click)="cancelado.emit()">Cancelar</button>
+      <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
     </div>
   </div>
 </form>

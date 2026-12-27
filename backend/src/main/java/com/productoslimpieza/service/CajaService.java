@@ -156,32 +156,6 @@ public class CajaService {
     );
   }
 
-  /**
-   * Tras un corte: lo apartable = (contado − fondo) − ya apartado desde el día del corte
-   * (inclusive). Las ventas del periodo nuevo no aumentan el disponible hasta el siguiente corte.
-   */
-  private BigDecimal calcularDisponibleParaApartar(
-      CajaConfig cfg, Totales tPeriodo, LocalDate desdePeriodo, LocalDate hastaPeriodo) {
-    BigDecimal fondo = nz(cfg.getFondoInicial());
-    if (fondo.compareTo(BigDecimal.ZERO) <= 0) {
-      fondo = FONDO_DEFAULT;
-    }
-    var ultimoOpt = corteRepo.findMaxFecha(TenantContext.require()).flatMap(corteRepo::findByFecha);
-    if (ultimoOpt.isEmpty()) {
-      return tPeriodo.totalCaja.subtract(fondo).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-    }
-    CorteCaja ultimo = ultimoOpt.get();
-    BigDecimal aApartarDelCorte = montoParaApartar(ultimo, fondo);
-    List<String> cats = rubroService.codigosLiquidaCorte();
-    LocalDate desdeYa = ultimo.getFecha() != null ? ultimo.getFecha() : desdePeriodo;
-    BigDecimal apartadosNuevos = nz(apartadoRepo.sumIngresosByCategoriasAndFecha(
-        cats, desdeYa, hastaPeriodo));
-    return aApartarDelCorte
-        .subtract(apartadosNuevos)
-        .max(BigDecimal.ZERO)
-        .setScale(2, RoundingMode.HALF_UP);
-  }
-
   /** Contado − fondo que queda (siempre recalculado). */
   private BigDecimal montoParaApartar(CorteCaja corte, BigDecimal fondoQueQueda) {
     return contadoDelCorte(corte)

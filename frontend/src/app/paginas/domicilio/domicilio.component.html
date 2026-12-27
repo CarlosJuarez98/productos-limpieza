@@ -236,7 +236,7 @@
             </label>
           } @else if (l.modo === 'MENUDEO' && l.productoId) {
             <div class="campo pista">
-              <span class="labelish">Menudeo</span>
+              <span class="labelish">{{ precioPromoDe(l) != null ? 'Menudeo (promo)' : 'Menudeo' }}</span>
               <strong>${{ precioLista(l) | number: '1.2-2' }}</strong>
             </div>
             <div class="campo pista">

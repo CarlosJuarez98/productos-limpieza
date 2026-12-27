@@ -130,6 +130,7 @@ export class TraspasosComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.drafts.restaurarCampos('traspasos-extra', this);
     this.restaurarBorrador();
     this.alinearLineasAlViewport();
     this.cargar();
@@ -137,6 +138,12 @@ export class TraspasosComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'traspasos-extra',
+      this,
+      ['abono', 'editandoId', 'editandoOriginal', 'formEdit', 'editandoAbonoId', 'formEditAbono'],
+      this.guardandoEdit || this.guardandoAbonoEdit
+    );
     this.persistirBorrador();
     this.pullSub?.unsubscribe();
     if (this.draftTimer != null) clearTimeout(this.draftTimer);

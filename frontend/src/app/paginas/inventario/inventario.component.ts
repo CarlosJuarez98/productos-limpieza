@@ -1,3 +1,4 @@
+import { CapturaDraftService } from '../../captura-draft.service';
 import { DineroDirective } from '../../dinero.directive';
 import {
   AfterViewInit,
@@ -6,8 +7,7 @@ import {
   HostListener,
   OnDestroy,
   OnInit,
-  ViewChild,
-} from '@angular/core';
+  ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -91,6 +91,7 @@ const COLS_STORAGE = 'pl.inventario.columnas.v3';
   styleUrl: './inventario.component.scss',
 })
 export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly drafts = inject(CapturaDraftService);
   @ViewChild('listaResultados') listaResultados?: ElementRef<HTMLElement>;
 
   items: InventarioItem[] = [];
@@ -191,6 +192,7 @@ export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.drafts.restaurarCampos('inventario', this);
     this.cargarVisibles();
     this.ajustarPageSizeVista();
     void this.pintarDesdeCache();
@@ -205,6 +207,12 @@ export class InventarioComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'inventario',
+      this,
+      ['formAlta', 'tipoBastonAlta', 'altaAbierta', 'editando', 'form', 'formAjuste', 'editandoAjuste', 'ajusteEnFila', 'ajusteAbierto', 'filtro', 'filtroTexto'],
+      this.guardandoAjuste
+    );
     this.pullSub?.unsubscribe();
     if (this.filtroTimer != null) clearTimeout(this.filtroTimer);
     if (this.resizeTimer != null) clearTimeout(this.resizeTimer);

@@ -1,10 +1,11 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
 import { ApiService } from '../../api.service';
 import { ClearableDirective } from '../../clearable.directive';
-import { InventarioItem } from '../../modelos';
+import { InventarioItem, Promocion } from '../../modelos';
+import { precioPromo } from '../../promocion.util';
 import { coincideBusqueda } from '../../buscar-texto.util';
 import { PaginacionEstado } from '../../paginacion.util';
 import { PaginadorComponent } from '../../paginador.component';
@@ -33,6 +34,7 @@ const MESES = [
 })
 export class ListaPreciosComponent implements OnInit, OnDestroy {
   items: InventarioItem[] = [];
+  promociones: Promocion[] = [];
   filtro = '';
   filtroTexto = '';
   filtrados: InventarioItem[] = [];
@@ -55,7 +57,22 @@ export class ListaPreciosComponent implements OnInit, OnDestroy {
 
   constructor(private api: ApiService) {}
 
+  /** Precio de promoción vigente hoy, si lo hay. */
+  promoHoy(i: InventarioItem): number | null {
+    const d = new Date();
+    const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return precioPromo(this.promociones, i.id, hoy);
+  }
+
+  menudeo(i: InventarioItem): number {
+    return this.promoHoy(i) ?? i.precioVentaHoy;
+  }
+
   ngOnInit(): void {
+    this.api.promociones().subscribe({
+      next: (p) => (this.promociones = p || []),
+      error: () => (this.promociones = []),
+    });
     this.api.inventario().subscribe({
       next: (i) => {
         this.items = i;
@@ -111,7 +128,8 @@ export class ListaPreciosComponent implements OnInit, OnDestroy {
       if (this.cols.mayoreo10) headers.push('≥ 10 L');
       const colCount = headers.length;
 
-      const wb = new ExcelJS.Workbook();
+      const { default: Excel } = await import('exceljs');
+      const wb = new Excel.Workbook();
       wb.creator = 'AMORCAS';
       const ws = wb.addWorksheet('Lista precios', {
         views: [{ showGridLines: true }],
@@ -176,7 +194,7 @@ export class ListaPreciosComponent implements OnInit, OnDestroy {
       for (const item of this.filtrados) {
         const row = ws.getRow(r);
         row.getCell(1).value = item.nombre;
-        this.celdaMoneda(row.getCell(2), item.precioVentaHoy, true);
+        this.celdaMoneda(row.getCell(2), this.menudeo(item), true);
         let c = 3;
         if (this.cols.mayoreo5) {
           this.celdaMoneda(row.getCell(c), item.precioMayoreo5, false);

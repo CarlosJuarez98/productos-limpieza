@@ -158,6 +158,14 @@ export interface AjusteInventario {
   motivo: string;
 }
 
+export interface Promocion {
+  id: number;
+  nombre: string;
+  fechaInicio: string;
+  fechaFin: string;
+  productos: { productoId: number; productoNombre: string; precio: number }[];
+}
+
 export interface PrecioHistorico {
   id: number;
   productoId: number;

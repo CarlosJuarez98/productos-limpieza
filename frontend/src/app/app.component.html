@@ -53,7 +53,7 @@
     </div>
     <div class="top-tools">
       <nav #topNav class="top-nav" aria-label="Secciones">
-        @for (link of links; track link.path) {
+        @for (link of visibles(links); track link.path) {
           <a [routerLink]="link.path" routerLinkActive="active">
             <span class="nav-ico" aria-hidden="true">
               <ng-container *ngTemplateOutlet="navIcon; context: { $implicit: link.icon }" />
@@ -91,7 +91,7 @@
 
 @if (mostrarChrome) {
   <nav class="bottom-nav" aria-label="Operación">
-    @for (link of bottomLinks; track link.path) {
+    @for (link of visibles(bottomLinks); track link.path) {
       <a [routerLink]="link.path" routerLinkActive="active">
         <span class="bn-ico" aria-hidden="true">
           <ng-container *ngTemplateOutlet="navIcon; context: { $implicit: link.icon }" />
@@ -226,6 +226,16 @@
     @case ('precios') {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
         <path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/>
+      </svg>
+    }
+    @case ('promociones') {
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 11.5V4a1 1 0 0 1 1-1h7.5L21 12.5 12.5 21 3 11.5Z"/><path d="M8 8h.01"/>
+      </svg>
+    }
+    @case ('usuarios') {
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a6 6 0 0 1 3 5.5"/>
       </svg>
     }
     @case ('calcular') {

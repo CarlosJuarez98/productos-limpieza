@@ -238,7 +238,7 @@
             } @else if (muestraPrecioLista(l) || l.modo === 'PESOS') {
               @if (precioLista(l) > 0) {
                 <div class="precio-fijo money">${{ precioLista(l) | number: '1.2-2' }}
-                  <small>/ {{ unidadFisicaDe(l) }}</small>
+                  <small>/ {{ unidadFisicaDe(l) }}{{ !esSoloCabeza(l) && precioPromoDe(l) != null ? ' · promo' : '' }}</small>
                 </div>
               } @else {
                 <div class="precio-fijo muted">Sin precio</div>

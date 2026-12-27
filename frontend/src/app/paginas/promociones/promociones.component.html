@@ -1,0 +1,144 @@
+<app-page-alerts [(ok)]="ok" [(error)]="error" />
+<h2 class="page-title">Promociones</h2>
+
+<section class="panel" id="promo-form">
+  <h3 class="panel-titulo">{{ editandoId != null ? 'Editar promoción' : 'Nueva promoción' }}</h3>
+  <p class="muted ayuda">
+    El precio aplica a las ventas cuya fecha caiga entre el inicio y el fin, aunque las registres
+    después de que termine. Fuera de esas fechas se cobra el precio normal.
+  </p>
+
+  <form (ngSubmit)="guardar()">
+    <div class="datos">
+      <label class="nombre">
+        <span>Nombre</span>
+        <input
+          type="text"
+          appClearable
+          [(ngModel)]="nombre"
+          name="nombrePromo"
+          maxlength="120"
+          placeholder="Ej. Semana del suavizante"
+          autocomplete="off"
+        />
+      </label>
+      <label>
+        <span>Desde</span>
+        <app-fecha-dia [(ngModel)]="fechaInicio" name="inicioPromo" ariaLabel="Fecha inicial" />
+      </label>
+      <label>
+        <span>Hasta</span>
+        <app-fecha-dia
+          [(ngModel)]="fechaFin"
+          name="finPromo"
+          [min]="fechaInicio || null"
+          ariaLabel="Fecha final"
+        />
+      </label>
+    </div>
+
+    <h4>1. Elige los productos</h4>
+    <input
+      type="text"
+      class="buscar"
+      appClearable
+      [(ngModel)]="busqueda"
+      name="buscarPromo"
+      placeholder="Buscar producto..."
+      aria-label="Buscar producto"
+      autocomplete="off"
+      (keydown.enter)="$event.preventDefault()"
+    />
+    <ul class="catalogo">
+      @for (p of productosFiltrados; track p.id) {
+        <li>
+          <label>
+            <input
+              type="checkbox"
+              [checked]="elegido(p.id)"
+              (change)="alternarProducto(p)"
+            />
+            <span class="nom">{{ p.nombre }}</span>
+            <span class="money muted">${{ p.precioVentaHoy | number: '1.2-2' }}</span>
+          </label>
+        </li>
+      } @empty {
+        <li class="muted">Sin productos.</li>
+      }
+    </ul>
+
+    <h4>2. Ponles precio ({{ lineas.length }})</h4>
+    @if (lineas.length) {
+      <ul class="lineas">
+        @for (l of lineas; track l.productoId) {
+          <li>
+            <span class="nom">
+              {{ l.productoNombre }}
+              @if (precioNormal(l.productoId) > 0) {
+                <small class="muted">normal ${{ precioNormal(l.productoId) | number: '1.2-2' }}</small>
+              }
+            </span>
+            <input
+              appDinero
+              type="text"
+              inputmode="decimal"
+              [(ngModel)]="l.precio"
+              [name]="'precioPromo' + l.productoId"
+              [attr.aria-label]="'Precio promo de ' + l.productoNombre"
+              placeholder="Precio"
+              enterkeyhint="next"
+              (keydown.enter)="siguientePrecio($event)"
+            />
+            <button type="button" class="secondary" (click)="quitarProducto(l.productoId)">
+              Quitar
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">Marca arriba los productos que entran en la promoción.</p>
+    }
+
+    <div class="pie">
+      @if (editandoId != null) {
+        <button type="button" class="secondary" (click)="limpiar()">Cancelar</button>
+      }
+      <button type="submit" id="promo-guardar" [disabled]="guardando">
+        {{ guardando ? 'Guardando…' : editandoId != null ? 'Guardar cambios' : 'Guardar promoción' }}
+      </button>
+    </div>
+  </form>
+</section>
+
+<section class="panel registradas">
+  <h3 class="panel-titulo">Registradas</h3>
+  @if (cargando) {
+    <p class="muted">Cargando…</p>
+  } @else {
+    <ul class="promos">
+      @for (p of promociones; track p.id) {
+        <li [class.terminada]="estado(p) === 'Terminada'">
+          <div class="cab">
+            <strong>{{ p.nombre }}</strong>
+            <em class="estado" [class.activa]="estado(p) === 'Activa'">{{ estado(p) }}</em>
+          </div>
+          <p class="muted">{{ p.fechaInicio | fechaDmY }} al {{ p.fechaFin | fechaDmY }}</p>
+          <ul class="precios">
+            @for (l of p.productos; track l.productoId) {
+              <li>
+                <span>{{ l.productoNombre }}</span>
+                <span class="money">${{ l.precio | number: '1.2-2' }}</span>
+              </li>
+            }
+          </ul>
+          <div class="pie">
+            <button type="button" class="secondary" (click)="editar(p)">Editar</button>
+            <button type="button" class="danger" (click)="eliminar(p)">Eliminar</button>
+          </div>
+        </li>
+      } @empty {
+        <li class="muted">Aún no hay promociones.</li>
+      }
+    </ul>
+  }
+</section>

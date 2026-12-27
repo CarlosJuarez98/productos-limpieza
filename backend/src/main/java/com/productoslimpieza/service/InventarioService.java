@@ -48,6 +48,8 @@ public class InventarioService {
   private final PedidoItemRepository pedidoItemRepo;
   private final PrecioHistoricoRepository precioHistoricoRepo;
   private final PrecioService precioService;
+  /** Para quitar de promociones un producto que se borra. */
+  private final PromocionService promocionService;
   private final PrecioHistoricoService precioHistoricoService;
   private final MargenService margenService;
 
@@ -62,7 +64,8 @@ public class InventarioService {
       PrecioHistoricoRepository precioHistoricoRepo,
       PrecioService precioService,
       PrecioHistoricoService precioHistoricoService,
-      MargenService margenService) {
+      MargenService margenService,
+      PromocionService promocionService) {
     this.productoRepo = productoRepo;
     this.entradaRepo = entradaRepo;
     this.ventaRepo = ventaRepo;
@@ -74,6 +77,7 @@ public class InventarioService {
     this.precioService = precioService;
     this.precioHistoricoService = precioHistoricoService;
     this.margenService = margenService;
+    this.promocionService = promocionService;
   }
 
   @Transactional
@@ -277,6 +281,7 @@ public class InventarioService {
       return;
     }
     precioHistoricoService.eliminarPorProducto(p);
+    promocionService.eliminarPorProducto(p);
     productoRepo.delete(p);
   }
 

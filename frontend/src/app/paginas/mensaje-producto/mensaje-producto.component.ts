@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { CapturaDraftService } from '../../captura-draft.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../api.service';
@@ -25,6 +26,7 @@ import {
   styleUrl: './mensaje-producto.component.scss',
 })
 export class MensajeProductoComponent implements OnInit {
+  private readonly drafts = inject(CapturaDraftService);
   error = '';
   ok = '';
   cargando = false;
@@ -36,10 +38,23 @@ export class MensajeProductoComponent implements OnInit {
   /** Otra cantidad: litros o piezas, si todos los elegidos se venden igual. */
   cantidadExtra: number | null = null;
   texto = '';
+  /** Mensaje que ya estaba (quizá retocado a mano) antes de recargar productos. */
+  private textoPrevio = '';
 
   constructor(private api: ApiService) {}
 
+  /** Conserva lo capturado al cambiar de menú. */
+  ngOnDestroy(): void {
+    this.drafts.guardarCampos(
+      'mensaje',
+      this,
+      ['filtro', 'seleccion', 'cantidadExtra', 'texto']
+    );
+  }
+
   ngOnInit(): void {
+    this.drafts.restaurarCampos('mensaje', this);
+    this.textoPrevio = this.texto;
     this.cargar();
   }
 
@@ -56,6 +71,8 @@ export class MensajeProductoComponent implements OnInit {
         this.seleccion = new Set([...this.seleccion].filter((id) => vivos.has(id)));
         if (!this.seleccion.size) this.cantidadExtra = null;
         this.regenerarTexto();
+        if (this.textoPrevio) this.texto = this.textoPrevio;
+        this.textoPrevio = '';
       },
       error: () => {
         this.cargando = false;

@@ -57,8 +57,10 @@ export class ClearableDirective implements OnDestroy {
     const wrap = this.r.createElement('div') as HTMLElement;
     this.r.addClass(wrap, 'clearable-wrap');
     parent.insertBefore(wrap, input);
-    wrap.appendChild(input);
+    // Antes de mover: mover un input con foco dispara blur y volvería a entrar aquí,
+    // dejando un contenedor vacío que encoge el campo.
     this.wrap = wrap;
+    wrap.appendChild(input);
 
     const btn = this.r.createElement('button') as HTMLButtonElement;
     btn.type = 'button';
