@@ -730,7 +730,7 @@ h3 {
 
 .bloque-cols {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.55rem;
   align-items: stretch;
 }
@@ -739,6 +739,19 @@ h3 {
   .bloque-cols {
     grid-template-columns: 1fr;
   }
+}
+
+.cols-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.8rem;
+}
+
+.cols-nav button {
+  min-width: 2.75rem;
 }
 
 .registro-col {
@@ -919,5 +932,56 @@ h3 {
 
   .stats .stat strong {
     font-family: var(--font-display);
+  }
+}
+
+@media (max-width: 767px) {
+  .registro-bloque .chart-bars {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* El estilo global oculta .hist-tabla en movil; aqui cada registro se ve como tarjeta. */
+@media (max-width: 767px), (max-width: 1024px) and (orientation: landscape) {
+  .panel .hist-tabla {
+    display: block !important;
+  }
+
+  .panel .hist-tabla table,
+  .panel .hist-tabla tbody,
+  .panel .hist-tabla tbody td {
+    display: block;
+    width: auto;
+  }
+
+  .panel .hist-tabla thead {
+    display: none;
+  }
+
+  .panel .hist-tabla tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    padding: 0.35rem 0;
+  }
+
+  .panel .hist-tabla tbody td {
+    border: 0;
+    padding: 0.2rem 0.25rem;
+    text-align: left;
+  }
+
+  .panel .hist-tabla tbody td.motivo,
+  .panel .hist-tabla tbody tr.fila-edicion > td {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .panel .hist-tabla tbody td.actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-left: auto;
   }
 }
