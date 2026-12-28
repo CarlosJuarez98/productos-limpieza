@@ -486,12 +486,35 @@
 
           @if (bloqueAbierto(bloque.tipo)) {
             <div class="panel-toggle-body bloque-body">
+              @if (totalPaginasCols > 1) {
+                <div class="cols-nav">
+                  <button
+                    type="button"
+                    class="btn-mini ghost"
+                    (click)="moverCols(bloque.tipo, -1)"
+                    [disabled]="paginaColsDe(bloque.tipo) === 0"
+                    [attr.aria-label]="'Apartados anteriores de ' + bloque.titulo"
+                  >
+                    ◀
+                  </button>
+                  <span class="muted">{{ paginaColsDe(bloque.tipo) + 1 }} de {{ totalPaginasCols }}</span>
+                  <button
+                    type="button"
+                    class="btn-mini ghost"
+                    (click)="moverCols(bloque.tipo, 1)"
+                    [disabled]="paginaColsDe(bloque.tipo) >= totalPaginasCols - 1"
+                    [attr.aria-label]="'Apartados siguientes de ' + bloque.titulo"
+                  >
+                    ▶
+                  </button>
+                </div>
+              }
               <div
                 class="chart-bars"
                 role="img"
                 [attr.aria-label]="bloque.titulo + ' por categoría'"
               >
-                @for (cat of rubros; track cat.id) {
+                @for (cat of rubrosVisibles(bloque.tipo); track cat.id) {
                   <div
                     class="bar-col"
                     [class.vacio]="totalColumna(cat.codigo, bloque.tipo) <= 0"
@@ -515,7 +538,7 @@
               </div>
 
               <div class="bloque-cols">
-                @for (cat of rubros; track cat.id) {
+                @for (cat of rubrosVisibles(bloque.tipo); track cat.id) {
                   <div
                     class="registro-col"
                     [attr.id]="'apartado-' + cat.codigo + '-' + bloque.tipo"

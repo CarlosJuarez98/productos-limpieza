@@ -81,6 +81,12 @@ export class ApartadosComponent implements OnInit {
   adminRubrosAbierto = false;
   registrosAbierto = true;
   bloqueRegistrosAbierto: Record<string, boolean> = { INGRESO: false, GASTO: false };
+  /** Apartados visibles a la vez en cada bloque: 1 en movil, 3 en pantallas mayores. */
+  get colsPorPagina(): number {
+    return window.matchMedia('(max-width: 767px)').matches ? 1 : 3;
+  }
+  /** Pagina de columnas visible por bloque de registros. */
+  private paginaCols: Record<string, number> = { INGRESO: 0, GASTO: 0 };
   editandoId: number | null = null;
   errorEdit = '';
   guardandoEdit = false;
@@ -602,6 +608,28 @@ export class ApartadosComponent implements OnInit {
     if (!this.adminRubrosAbierto) {
       this.cancelarEditarRubro();
     }
+  }
+
+  /** Total de paginas de columnas segun los apartados existentes. */
+  get totalPaginasCols(): number {
+    return Math.max(1, Math.ceil(this.rubros.length / this.colsPorPagina));
+  }
+
+  /** Pagina de columnas actual del bloque, acotada si se borraron apartados. */
+  paginaColsDe(tipo: string): number {
+    return Math.min(this.paginaCols[tipo] ?? 0, this.totalPaginasCols - 1);
+  }
+
+  /** Apartados que se muestran en el bloque. */
+  rubrosVisibles(tipo: string): ApartadoRubro[] {
+    const inicio = this.paginaColsDe(tipo) * this.colsPorPagina;
+    return this.rubros.slice(inicio, inicio + this.colsPorPagina);
+  }
+
+  /** Avanza (1) o retrocede (-1) a los siguientes apartados del bloque. */
+  moverCols(tipo: string, paso: number): void {
+    const destino = this.paginaColsDe(tipo) + paso;
+    this.paginaCols[tipo] = Math.max(0, Math.min(destino, this.totalPaginasCols - 1));
   }
 
   toggleRegistros(): void {
